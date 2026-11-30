@@ -4,7 +4,7 @@ import { toLogEntry, sendToClinicalLogs } from "../lib/clinicalLogs";
 import { RwmaChart } from "./RwmaChart";
 import { Share } from "@capacitor/share";
 import { Capacitor } from "@capacitor/core";
-import { FIELDS, SECTIONS, VIEW_SECTIONS, FIELD_VIEW, ViewId, SectionId, FieldDef, Derived, derive, gradeField, buildReport, phProbability, diastology, DERIVED_LABELS, DERIVED_GRADERS, fmt, num, vexusApplies, vexus, hvLevel, pvLevel, irvLevel, portalPF } from "../lib/echo";
+import { FIELDS, SECTIONS, VIEW_SECTIONS, FIELD_VIEW, fieldInView, checkValues, type Check as ValueCheck, ViewId, SectionId, FieldDef, Derived, derive, gradeField, buildReport, phProbability, diastology, DERIVED_LABELS, DERIVED_GRADERS, fmt, num, vexusApplies, vexus, hvLevel, pvLevel, irvLevel, portalPF } from "../lib/echo";
 import { useData, updateSettings, setValue, setDraft, newDraft, saveDraftAsReport, openReport, deleteReport } from "../lib/store";
 import { card, inputCls, GradeBadge, Sheet, CaveatList, InfoButton, LEVEL_COLOR } from "./ui";
 import { saveFile } from "../lib/saveFile";
@@ -23,6 +23,7 @@ const DERIVED_BY_SECTION: Partial<Record<SectionId, (keyof Derived)[]>> = {
 const DERIVED_BY_VIEW: Partial<Record<ViewId, (keyof Derived)[]>> = {
   context: ["bsa"],
   plax: ["fs", "rwt", "lv_mass", "lvmi"],
+  psax: ["rvsp", "mpap"],
   a4c: ["ef_4c", "ef_2c", "edv_bp", "esv_bp", "ef_calc", "edvi", "esvi", "e_a", "e_eprime", "lavi", "rvsp", "mpap", "mva_pht"],
   rvf: ["fac", "tapse_spap"],
   a5c: ["sv", "svi", "co", "ci", "av_peakpg", "ava", "avai", "dvi"],
@@ -37,7 +38,7 @@ export const ReportScreen: React.FC = () => {
   const d = useMemo(() => derive(v), [v]);
   const byView = (settings.order || "view") === "view";
   const secs: Sec[] = byView
-    ? VIEW_SECTIONS.map((s) => ({ id: s.id, title: s.title, fields: FIELDS.filter((f) => FIELD_VIEW[f.key] === s.id), derived: DERIVED_BY_VIEW[s.id] || [], ph: s.id === "ivcv", diast: s.id === "a4c" }))
+    ? VIEW_SECTIONS.map((s) => ({ id: s.id, title: s.title, fields: FIELDS.filter((f) => fieldInView(f.key, s.id)), derived: DERIVED_BY_VIEW[s.id] || [], ph: s.id === "ivcv", diast: s.id === "a4c" }))
     : SECTIONS.map((s) => ({ id: s.id, title: s.title, fields: FIELDS.filter((f) => f.section === s.id), derived: DERIVED_BY_SECTION[s.id as SectionId] || [], ph: s.id === "tv", diast: s.id === "mv" }));
   const [open, setOpen] = useState<Record<string, boolean>>({ context: true, lv: true, plax: true });
   const [more, setMore] = useState<Record<string, boolean>>({});
@@ -48,6 +49,8 @@ export const ReportScreen: React.FC = () => {
   const filled = Object.values(v).filter((x) => String(x || "").trim()).length;
   const ph = phProbability(v, d);
   const ds = diastology(v, d);
+  const checks = useMemo(() => checkValues(v, d), [v, d]);
+  const checkBy = useMemo(() => { const m: Record<string, ValueCheck> = {}; checks.forEach((c) => { if (c.key && !m[c.key]) m[c.key] = c; }); return m; }, [checks]);
 
   return (
     <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-4 lg:items-start">
@@ -81,6 +84,7 @@ export const ReportScreen: React.FC = () => {
         if (!basic.length) { basic = adv; adv = []; }
         const shown = more[s.id] ? fields : basic;
         const count = fields.filter((f) => String(v[f.key] || "").trim()).length;
+        const nChk = fields.filter((f) => checkBy[f.key]).length;
         const abn = fields.map((f) => gradeField(f.key, v, d)).filter((g) => g && !["normal", "info"].includes(g.level)).length;
         const isOpen = !!open[s.id];
         const derived = s.derived.filter((k) => d[k] !== undefined);
@@ -89,6 +93,7 @@ export const ReportScreen: React.FC = () => {
             <button type="button" id={`sec-${s.id}`} onClick={() => setOpen({ ...open, [s.id]: !isOpen })} className="w-full flex items-center justify-between px-4 py-4 scroll-mt-3">
               <span className="flex items-center gap-2 text-[17px] font-bold text-[var(--c-text)]">{isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}{s.title}</span>
               <span className="flex items-center gap-1.5 text-[10.5px] text-[var(--c-muted)]">
+                {nChk > 0 && <span className="font-bold" style={{ color: LEVEL_COLOR.severe }}>⚠ {nChk}</span>}
                 {abn > 0 && <span className="w-2 h-2 rounded-full" style={{ background: LEVEL_COLOR.moderate }} />}
                 {count > 0 && `${count}/${fields.length}`}
               </span>
@@ -96,7 +101,7 @@ export const ReportScreen: React.FC = () => {
             {isOpen && (
               <div className="px-4 pb-4 space-y-2.5">
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-4">
-                  {shown.map((f) => <div key={f.key} className={wide(f) ? "col-span-2" : ""}><FieldRow f={f} value={v[f.key] || ""} grade={gradeField(f.key, v, d)} onTips={() => setTips(f)} /></div>)}
+                  {shown.map((f) => <div key={f.key} className={wide(f) ? "col-span-2" : ""}><FieldRow f={f} value={v[f.key] || ""} grade={gradeField(f.key, v, d)} check={checkBy[f.key]} onTips={() => setTips(f)} /></div>)}
                 </div>
                 {(() => {
                   const fillable = shown.filter((f) => !String(v[f.key] || "").trim() && (normalOption(f) || f.kind === "segments"));
@@ -207,12 +212,14 @@ export const ReportScreen: React.FC = () => {
 /** Tablet (landscape): the report builds live beside the form. */
 const LivePreview: React.FC<{ v: Record<string, string>; onOpen: () => void }> = ({ v, onOpen }) => {
   const rep = useMemo(() => buildReport(v), [v]);
+  const checks = useMemo(() => checkValues(v), [v]);
   return (
     <aside className={`${card} hidden lg:flex flex-col sticky top-4 max-h-[calc(100vh-2rem)] p-3 gap-2`}>
       <div className="flex items-center justify-between">
         <h2 className="text-[14px] font-bold text-[var(--c-teal)]">Live report</h2>
         <button type="button" onClick={onOpen} className="m3-press px-3 py-1.5 rounded-full bg-[var(--c-tonal)] text-[var(--c-on-tonal)] text-xs font-bold flex items-center gap-1"><FileText className="w-4 h-4" /> Open</button>
       </div>
+      <ChecksPanel checks={checks} />
       {rep.findings.length > 0 && (
         <ul className="space-y-1">
           {rep.findings.map((f) => <li key={f} className="text-[12px] leading-snug text-[var(--c-text)] pl-3 relative before:content-['•'] before:absolute before:left-0 before:text-[var(--c-teal)]">{f}</li>)}
@@ -233,7 +240,7 @@ const useChips = (f: FieldDef) => f.kind === "select" && (f.options || []).filte
 const chipsWide = (f: FieldDef) => (f.options || []).filter(Boolean).join("").length > 26;
 
 /** Value probably entered in the wrong unit → suggested corrected value. */
-const MM_KEYS = new Set(["tapse", "mapse", "rv_basal", "rv_mid", "lvot_d_mm"]);
+const MM_KEYS = new Set(["tapse", "mapse", "rv_basal", "rv_mid", "rv_long", "lvot_d_mm"]);
 function unitHint(f: FieldDef, raw: string): { to: string; why: string } | null {
   const n = Number(raw.replace(",", "."));
   if (f.kind !== "num" || !raw.trim() || !Number.isFinite(n) || n <= 0) return null;
@@ -255,7 +262,7 @@ const nextField = (e: React.KeyboardEvent<HTMLElement>) => {
   if (nxt) { nxt.focus(); nxt.scrollIntoView({ block: "center", behavior: "smooth" }); } else (e.currentTarget as HTMLElement).blur();
 };
 
-const FieldRow: React.FC<{ f: FieldDef; value: string; grade: ReturnType<typeof gradeField>; onTips: () => void }> = ({ f, value, grade, onTips }) => {
+const FieldRow: React.FC<{ f: FieldDef; value: string; grade: ReturnType<typeof gradeField>; check?: ValueCheck; onTips: () => void }> = ({ f, value, grade, check, onTips }) => {
   const hint = unitHint(f, value);
   return (
     <div>
@@ -292,9 +299,29 @@ const FieldRow: React.FC<{ f: FieldDef; value: string; grade: ReturnType<typeof 
         <button type="button" onClick={() => setValue(f.key, hint.to)} className="mt-1.5 text-[12.5px] font-bold text-[var(--c-teal)] underline underline-offset-2">{hint.why}</button>
       )}
       {grade && <div className="mt-1.5"><GradeBadge g={grade} /></div>}
+      {check && <p className="mt-1.5 text-[12px] font-semibold leading-snug" style={{ color: CHECK_COLOR[check.level] }}>⚠ {check.text}</p>}
     </div>
   );
 };
+
+const CHECK_COLOR: Record<ValueCheck["level"], string> = { implausible: LEVEL_COLOR.severe, extreme: LEVEL_COLOR.moderate, inconsistent: LEVEL_COLOR.moderate };
+const CHECK_TITLE: Record<ValueCheck["level"], string> = { implausible: "Possible typo or wrong unit", extreme: "Very abnormal: confirm", inconsistent: "Values disagree" };
+
+/** Values to check before the report is filed. Shown in the app only, never in the report text. */
+const ChecksPanel: React.FC<{ checks: ValueCheck[] }> = ({ checks }) => !checks.length ? null : (
+  <div className="rounded-2xl p-3 space-y-1.5" style={{ background: `color-mix(in srgb, ${LEVEL_COLOR.severe} 12%, transparent)` }}>
+    <b className="text-[13px] text-[var(--c-text)]">⚠ Check before filing ({checks.length})</b>
+    {(["implausible", "extreme", "inconsistent"] as const).map((lv) => {
+      const xs = checks.filter((c) => c.level === lv);
+      return xs.length ? (
+        <div key={lv}>
+          <p className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: CHECK_COLOR[lv] }}>{CHECK_TITLE[lv]}</p>
+          <ul className="space-y-0.5">{xs.map((c) => <li key={c.text} className="text-[12px] leading-snug text-[var(--c-text)]">• {c.text}</li>)}</ul>
+        </div>
+      ) : null;
+    })}
+  </div>
+);
 
 /** For "Mark rest normal": the normal answer for a select field, if it has one. */
 const NORMAL_RE = /^(Normal|None|No\b|No reversal|Present bilaterally|Not seen|Trileaflet, thin)/;
@@ -302,7 +329,9 @@ const normalOption = (f: FieldDef) => (f.kind === "select" && f.section !== "con
 
 const ReportView: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { draft, settings } = useData();
-  const rep = useMemo(() => buildReport({ ...draft.values, __std: settings.standard || "BSE" }), [draft.values, settings.standard]);
+  const vals = useMemo(() => ({ ...draft.values, __std: settings.standard || "BSE" }), [draft.values, settings.standard]);
+  const rep = useMemo(() => buildReport(vals), [vals]);
+  const checks = useMemo(() => checkValues(vals), [vals]);
   const generated = rep.text;
   const text = draft.text ?? generated;
   const [logMsg, setLogMsg] = useState<string | null>(null);
@@ -340,6 +369,7 @@ const ReportView: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   };
   return (
     <Sheet title="Report" onClose={onClose}>
+      <ChecksPanel checks={checks} />
       <textarea aria-label="Report text" value={text} onChange={(e) => setDraft({ text: e.target.value })} rows={22}
         className="w-full bg-[var(--c-surface2)] text-[var(--c-text)] rounded-2xl p-3 text-[12.5px] leading-relaxed font-mono outline-none focus:border-[var(--c-teal)]" />
       {draft.text !== undefined && <button type="button" onClick={() => setDraft({ text: undefined })} className="text-[11px] font-bold text-[var(--c-teal)]">Discard my edits and regenerate</button>}

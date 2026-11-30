@@ -145,6 +145,7 @@ export const CAVEATS: Record<string, Caveat> = {
       "Use an RV-focused A4C: the apex central, the full RV free wall visible, and the LV apex still in the picture.",
       "Rotating the probe changes RV width a lot. Avoid views that cut through the LVOT (that's A5C) or the coronary sinus.",
       "Basal diameter: maximal transverse dimension in the basal third, at end-diastole.",
+      "RV length: tricuspid annular plane to the RV apex, end-diastole, in the RV-focused view. Upper limit about 83 mm (ASE/EACVI 2015). Foreshortening underestimates it.",
       "RV:LV ratio > 1 suggests significant RV dilatation (e.g. acute PE, RV infarct, chronic PH). Ventilated patients with high PEEP can show some RV dilatation.",
     ],
   },

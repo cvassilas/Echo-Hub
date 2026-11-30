@@ -58,13 +58,19 @@ export const FIELD_VIEW: Record<string, ViewId> = {
   av_morph: "psax", septum: "psax", pv_at: "psax", pv_notch: "psax", pa_d: "psax", pr: "psax", mv_pht: "a4c",
   lv_visual: "a4c", lv_size_vis: "a4c", rv_size_vis: "rvf", rv_func_vis: "rvf", la_size_vis: "a4c", ra_size_vis: "rvf", rwma: "a4c", rwma_seg: "a4c", ef: "a4c", edv: "a4c", esv: "a4c", edv_4c: "a4c", esv_4c: "a4c", edv_2c: "a4c", esv_2c: "a4c", other_findings: "other", mapse: "a4c", lv_gls: "a4c", e: "a4c", a: "a4c", dt: "a4c", ivrt: "a5c", e_sept: "a4c", e_lat: "a4c",
   mv_meanpg: "a4c", mr: "a4c", mr_eroa: "a4c", la_vol: "a4c", lavi: "a4c", la_area: "a4c", la_rs: "a4c", pv_sd: "a4c", tr: "a4c", tr_vc: "a4c", trv: "a4c",
-  rv_basal: "rvf", rv_mid: "rvf", rv_lv: "rvf", tapse: "rvf", rv_s: "rvf", rv_eda: "rvf", rv_esa: "rvf", rv_fws: "rvf", ra_area: "rvf",
+  rv_basal: "rvf", rv_mid: "rvf", rv_long: "rvf", rv_lv: "rvf", tapse: "rvf", rv_s: "rvf", rv_eda: "rvf", rv_esa: "rvf", rv_fws: "rvf", ra_area: "rvf",
   lvot_vti: "a5c", av_vmax: "a5c", av_meanpg: "a5c", av_vti: "a5c", ar: "a5c", ar_pht: "a5c",
   eff: "sc", eff_depth: "sc", tamponade: "sc", rv_wall: "sc",
   ivc_d: "ivcv", ivc_collapse: "ivcv", hv_pattern: "vexus", pv_vmax: "vexus", pv_vmin: "vexus", pv_pf: "vexus", irv_pattern: "vexus",
   pl_sep_r: "lung", pl_char_r: "lung", pl_sep_l: "lung", pl_char_l: "lung", lung_sliding: "lung", lung_point: "lung", b_lines: "lung", consolidation: "lung", air_bronch: "lung", lus_score: "lung",
   desc_ao: "ssn",
 };
+/** Fields that can also be entered from a second view (same value, shown in both). */
+export const FIELD_VIEW_EXTRA: Record<string, ViewId[]> = {
+  trv: ["psax"], // TR CW from PSAX RV inflow / AV level is often better aligned than A4C
+  tr: ["psax"],
+};
+export const fieldInView = (key: string, view: ViewId) => FIELD_VIEW[key] === view || !!FIELD_VIEW_EXTRA[key]?.includes(view);
 
 export interface FieldDef {
   key: string;
@@ -150,6 +156,7 @@ export const FIELDS: FieldDef[] = [
   { key: "rv_func_vis", label: "RV systolic function (visual)", section: "rv", kind: "select", options: ["", "Normal", "Mildly impaired", "Moderately impaired", "Severely impaired"], caveats: ["visual_size", "tapse"] },
   { key: "rv_basal", label: "RV basal diameter (RV-focused A4C)", section: "rv", kind: "num", unit: "mm", caveats: ["rv_size"] },
   { key: "rv_mid", label: "RV mid diameter", section: "rv", kind: "num", unit: "mm", caveats: ["rv_size"], advanced: true },
+  { key: "rv_long", label: "RV length (base to apex)", section: "rv", kind: "num", unit: "mm", caveats: ["rv_size"] },
   { key: "rv_lv", label: "RV:LV basal ratio", section: "rv", kind: "num", unit: "", caveats: ["rv_size"] },
   { key: "tapse", label: "TAPSE", section: "rv", kind: "num", unit: "mm", caveats: ["tapse"] },
   { key: "rv_s", label: "RV S′ (tissue Doppler)", section: "rv", kind: "num", unit: "cm/s", caveats: ["tapse"] },
@@ -382,6 +389,7 @@ export const GRADERS: Record<string, Grader> = {
   lvot_vti: (n) => n < 18 ? g("mild", "Low (< 18 cm): low stroke volume") : n > 25 ? g("info", "High (> 25 cm)") : g("normal", "Normal (18–25 cm)"),
   rv_basal: (n, v) => { const hi = stdOf(v) === "BSE" ? (sexOf(v) === "F" ? 43 : 47) : 41; if (stdOf(v) === "BSE" && !sexOf(v)) return g("info", "Enter sex to grade"); return n > hi ? g("mild", `Dilated (> ${hi} mm)`) : g("normal", `Normal (≤ ${hi} mm)`); },
   rv_mid: (n, v) => { if (stdOf(v) === "BSE" && !sexOf(v)) return g("info", "Enter sex to grade"); const hi = stdOf(v) === "BSE" ? (sexOf(v) === "F" ? 35 : 42) : 35; return n > hi ? g("mild", `Dilated (> ${hi} mm)`) : g("normal", `Normal (≤ ${hi} mm)`); },
+  rv_long: (n) => n > 83 ? g("mild", "Dilated (> 83 mm)") : g("normal", "Normal (≤ 83 mm)"),
   rv_lv: (n) => n > 1.0 ? g("severe", "Severely dilated (> 1.0)") : n > 0.6 ? g("moderate", "Dilated (0.6–1.0)") : g("normal", "Normal (≤ 0.6)"),
   tapse: (n) => n < 17 ? g("moderate", "Reduced (< 17 mm)") : g("normal", "Normal (≥ 17 mm)"),
   rv_s: (n, v) => { const lo = stdOf(v) === "BSE" ? 9 : 9.5; return n < lo ? g("moderate", `Reduced (< ${lo} cm/s)`) : g("normal", `Normal (≥ ${lo} cm/s)`); },
@@ -475,7 +483,7 @@ export const DERIVED_GRADERS: Partial<Record<keyof Derived, (n: number, v: Value
   avai: (n) => n < 0.6 ? g("severe", "< 0.6 cm²/m² (severe)") : g("info", "≥ 0.6 cm²/m²"),
   dvi: (n) => n < 0.25 ? g("severe", "< 0.25 (severe)") : n < 0.5 ? g("moderate", "0.25–0.5") : g("normal", "≥ 0.5"),
   mva_pht: (n) => n > 1.5 ? g("mild", "> 1.5 cm² (mild)") : n >= 1.0 ? g("moderate", "1.0–1.5 cm² (moderate)") : g("severe", "< 1.0 cm² (severe)"),
-  tapse_spap: (n) => n < 0.55 ? g("moderate", "< 0.55 (supports PH / RV–PA uncoupling)") : g("normal", "≥ 0.55"),
+  tapse_spap: (n) => n < 0.31 ? g("severe", "< 0.31 (RV–PA uncoupling range)") : n < 0.55 ? g("moderate", "< 0.55 (supports PH / reduced RV–PA coupling)") : g("normal", "≥ 0.55"),
   rvsp: (n) => n >= 35 ? g("moderate", "Raised (≥ 35 mmHg)") : g("normal", "< 35 mmHg"),
 };
 
@@ -484,6 +492,73 @@ export function gradeField(key: string, v: Values, d: Derived): Grade | null {
   const n = num(v, key);
   const fn = GRADERS[key];
   return n === undefined || !fn ? null : fn(n, v, d);
+}
+
+// ---------- Values to check before filing ----------
+/** implausible = probably a typo or wrong unit; extreme = very abnormal, confirm the measurement; inconsistent = values disagree. */
+export interface Check { key?: string; level: "implausible" | "extreme" | "inconsistent"; text: string }
+
+/** Physiologically plausible adult ranges: outside these the number is more likely a typo than a finding. */
+const PLAUSIBLE: Record<string, [number, number]> = {
+  age: [16, 110], height: [120, 220], weight: [30, 250], hr: [25, 220],
+  ef: [5, 85], edv_4c: [20, 500], esv_4c: [5, 450], edv_2c: [20, 500], esv_2c: [5, 450], edv: [20, 500], esv: [5, 450],
+  lvidd: [2.5, 9], lvids: [1.5, 8], ivsd: [0.4, 3], lvpwd: [0.4, 3], mapse: [3, 25], lvot_d: [1.5, 3], lvot_vti: [4, 40],
+  rv_basal: [20, 75], rv_mid: [15, 70], rv_long: [40, 130], rv_lv: [0.3, 2.5], tapse: [5, 35], rv_s: [3, 25], rv_eda: [5, 60], rv_esa: [2, 55], rv_wall: [1, 15],
+  la_vol: [15, 300], lavi: [8, 150], la_area: [5, 60], ra_area: [5, 60], ao_sinus: [2, 6.5], ao_asc: [2, 6.5],
+  av_vmax: [0.6, 7], av_meanpg: [1, 120], av_vti: [10, 200], ar_vc: [0.05, 1.2], ar_pht: [50, 1000],
+  mr_vc: [0.05, 1.5], mr_eroa: [0.01, 1.5], mv_meanpg: [0.5, 40], mv_pht: [30, 500],
+  e: [20, 200], a: [15, 180], dt: [70, 400], ivrt: [30, 160], e_sept: [2, 20], e_lat: [2, 25],
+  trv: [1, 6], tr_vc: [0.05, 2.5], pv_at: [40, 200], pa_d: [12, 50], ivc_d: [0.3, 3.5], eff_depth: [1, 60],
+};
+
+/** Very abnormal values worth a second look even if they're inside the plausible range. */
+const EXTREME: Record<string, (n: number) => boolean> = {
+  tapse: (n) => n < 10, rv_s: (n) => n < 6, lvot_vti: (n) => n < 10, ef: (n) => n < 25, rv_lv: (n) => n > 1.2,
+  trv: (n) => n > 4, av_vmax: (n) => n >= 5, eff_depth: (n) => n > 20, hr: (n) => n < 40 || n > 150, ivsd: (n) => n >= 1.5,
+};
+const DERIVED_EXTREME: Partial<Record<keyof Derived, [(n: number) => boolean, string]>> = {
+  fac: [(n) => n < 25, "RV FAC < 25%"], tapse_spap: [(n) => n < 0.25, "TAPSE/sPAP < 0.25 mm/mmHg"], ci: [(n) => n < 1.8, "Cardiac index < 1.8"],
+  svi: [(n) => n < 25, "SV index < 25 ml/m²"], rvsp: [(n) => n > 70, "RVSP > 70 mmHg"],
+};
+
+export function checkValues(v: Values, d: Derived = derive(v)): Check[] {
+  const out: Check[] = [];
+  const lab = (k: string) => FIELD[k]?.label.replace(/ \(.*\)$/, "") ?? k;
+  const shown = (k: string) => `${lab(k)} ${v[k]}${unit(k)}`;
+  const flagged = new Set<string>();
+  for (const f of FIELDS) {
+    if (f.kind !== "num") continue;
+    const n = num(v, f.key); if (n === undefined) continue;
+    const r = PLAUSIBLE[f.key];
+    if (r && (n < r[0] || n > r[1])) { out.push({ key: f.key, level: "implausible", text: `${shown(f.key)} is outside the plausible range (${r[0]}–${r[1]}${unit(f.key)}): typo or wrong unit?` }); flagged.add(f.key); continue; }
+    const gr = gradeField(f.key, v, d);
+    if (EXTREME[f.key]?.(n) || gr?.level === "severe") { out.push({ key: f.key, level: "extreme", text: `${shown(f.key)} is very abnormal: confirm the measurement.` }); flagged.add(f.key); }
+  }
+  (Object.keys(DERIVED_EXTREME) as (keyof Derived)[]).forEach((k) => {
+    const x = d[k], [test, txt] = DERIVED_EXTREME[k]!;
+    if (x !== undefined && test(x) && !flagged.has(k)) out.push({ level: "extreme", text: `${txt} (${fmt(x, DERIVED_LABELS[k]?.[2] ?? 1)}): confirm the inputs.` });
+  });
+  const pair = (a: string, b: string, txt: string) => { const x = num(v, a), y = num(v, b); if (x !== undefined && y !== undefined && x <= y) out.push({ key: a, level: "inconsistent", text: txt }); };
+  pair("edv_4c", "esv_4c", "A4C EDV is not larger than ESV: check the volumes are in the right boxes.");
+  pair("edv_2c", "esv_2c", "A2C EDV is not larger than ESV: check the volumes are in the right boxes.");
+  pair("edv", "esv", "Biplane EDV is not larger than ESV.");
+  pair("lvidd", "lvids", "LVIDd is not larger than LVIDs.");
+  pair("rv_eda", "rv_esa", "RV end-diastolic area is not larger than end-systolic area.");
+  const efIn = num(v, "ef");
+  if (efIn !== undefined && d.ef_calc !== undefined && Math.abs(efIn - d.ef_calc) > 10) out.push({ key: "ef", level: "inconsistent", text: `Entered EF ${fmt(efIn, 0)}% differs from EF from volumes (${fmt(d.ef_calc, 0)}%) by more than 10 points.` });
+  if (efIn !== undefined && d.ef_4c !== undefined && d.ef_2c === undefined && num(v, "edv") === undefined && Math.abs(efIn - d.ef_4c) < 1.5) out.push({ key: "ef", level: "inconsistent", text: "EF is labelled biplane but only A4C volumes are recorded: add A2C volumes or treat it as monoplane." });
+  if (v.lv_visual && (efIn ?? d.ef_calc) !== undefined) {
+    const e = (efIn ?? d.ef_calc)!;
+    if ((/^(Normal|Hyperdynamic)/.test(v.lv_visual) && e < 45) || (/^(Moderately|Severely)/.test(v.lv_visual) && e >= 55)) out.push({ key: "lv_visual", level: "inconsistent", text: `Visual LV function (${lc(v.lv_visual)}) disagrees with EF ${fmt(e, 0)}%.` });
+  }
+  const tapse = num(v, "tapse");
+  if (tapse !== undefined && d.fac !== undefined && ((tapse >= 17 && d.fac < 30) || (tapse < 12 && d.fac >= 40))) out.push({ key: "tapse", level: "inconsistent", text: `TAPSE ${fmt(tapse, 0)} mm and FAC ${fmt(d.fac, 0)}% are discordant: check the M-mode alignment and the RV traces.` });
+  if (v.rv_func_vis === "Normal" && (d.fac !== undefined && d.fac < 30)) out.push({ key: "rv_func_vis", level: "inconsistent", text: `Visual RV function normal but FAC ${fmt(d.fac, 0)}%.` });
+  const ivs = num(v, "ivsd"), pw = num(v, "lvpwd");
+  if (ivs && pw && ivs / pw >= 1.3) out.push({ key: "ivsd", level: "inconsistent", text: `IVSd/LVPWd ${fmt(ivs / pw, 1)}: asymmetric. Check the septal measurement excludes RV trabeculation or the moderator band${ivs / pw >= 1.5 ? "; if real, consider asymmetric hypertrophy" : ""}.` });
+  if (v.ventilated === "Mechanically ventilated" && v.ivc_collapse === "> 50%") out.push({ key: "ivc_collapse", level: "inconsistent", text: "> 50% IVC collapse on positive pressure is atypical: check for spontaneous effort. In passive ventilation the IVC distends with inspiration (use distensibility)." });
+  if (v.eff === "None" && v.tamponade && v.tamponade !== "None") out.push({ key: "tamponade", level: "inconsistent", text: "Tamponade features recorded with no pericardial effusion." });
+  return out;
 }
 
 // ---------- Pulmonary hypertension probability (ESC/ERS 2022) ----------
@@ -622,6 +697,7 @@ export function buildReport(v: Values): Report {
   const d = derive(v);
   const out: string[] = [];
   const findings: string[] = [];
+  const late: string[] = []; // minor findings listed after the main ones in the summary
   const line = (s: string) => s && out.push(s);
   const gtxt = (k: string) => gradeField(k, v, d);
   const isAbn = (gr: Grade | null) => gr && gr.level !== "normal" && gr.level !== "info";
@@ -645,7 +721,8 @@ export function buildReport(v: Values): Report {
     const fn = v.lv_visual ? lc(v.lv_visual) : lc(efTxt);
     const efSrc = num(v, "ef") !== undefined ? "biplane" : num(v, "edv") !== undefined ? "biplane volumes" : d.edv_bp !== undefined && d.esv_bp !== undefined ? "biplane, mean of A4C and A2C volumes" : num(v, "edv_4c") !== undefined ? "A4C monoplane" : "A2C monoplane";
     lv.push(`${fn.charAt(0).toUpperCase() + fn.slice(1)} LV systolic function${ef !== undefined ? ` (EF ${fmt(ef, 0)}%, ${efSrc})` : ""}.`);
-    const vols = [d.ef_4c !== undefined && `A4C EDV ${meas(v, "edv_4c", 0)}, ESV ${meas(v, "esv_4c", 0)}, EF ${fmt(d.ef_4c, 0)}%`, d.ef_2c !== undefined && `A2C EDV ${meas(v, "edv_2c", 0)}, ESV ${meas(v, "esv_2c", 0)}, EF ${fmt(d.ef_2c, 0)}%`].filter(Boolean);
+    const efDup = (x?: number) => ef !== undefined && x !== undefined && fmt(x, 0) === fmt(ef, 0);
+    const vols = [d.ef_4c !== undefined && `A4C EDV ${meas(v, "edv_4c", 0)}, ESV ${meas(v, "esv_4c", 0)}${efDup(d.ef_4c) ? "" : `, EF ${fmt(d.ef_4c, 0)}%`}`, d.ef_2c !== undefined && `A2C EDV ${meas(v, "edv_2c", 0)}, ESV ${meas(v, "esv_2c", 0)}${efDup(d.ef_2c) ? "" : `, EF ${fmt(d.ef_2c, 0)}%`}`].filter(Boolean);
     if (vols.length) lv.push(`${vols.join("; ")}${d.edvi ? `. EDV index ${fmt(d.edvi, 0)} ml/m²${d.esvi ? `, ESV index ${fmt(d.esvi, 0)} ml/m²` : ""}` : ""}.`);
     if (v.lv_visual && v.lv_visual !== "Normal") findings.push(`${v.lv_visual} LV systolic function`);
     else if (!v.lv_visual && ef !== undefined && ef < 55) findings.push(`${efTxt} LV systolic function (EF ${fmt(ef, 0)}%)`);
@@ -664,8 +741,8 @@ export function buildReport(v: Values): Report {
       const conc = d.rwt !== undefined && d.rwt > 0.42;
       const lvmiG = d.lvmi !== undefined ? DERIVED_GRADERS.lvmi?.(d.lvmi, v) : null;
       const lvmiHigh = !!lvmiG && lvmiG.level !== "normal" && lvmiG.level !== "info";
-      const pattern = d.lvmi === undefined ? "Increased wall thickness" : lvmiHigh ? (conc ? "Concentric LV hypertrophy" : "Eccentric LV hypertrophy") : conc ? "Concentric remodelling" : "Increased wall thickness";
-      lv.push(`${pattern}.`); findings.push(pattern);
+      const pattern = isAbn(iv) && !isAbn(pw) ? "Isolated septal thickening" : d.lvmi === undefined ? "Increased wall thickness" : lvmiHigh ? (conc ? "Concentric LV hypertrophy" : "Eccentric LV hypertrophy") : conc ? "Concentric remodelling" : "Increased wall thickness";
+      lv.push(`${pattern}.`); if (pattern === "Isolated septal thickening") late.push(pattern); else findings.push(pattern);
     }
   }
   const wm = summariseWm(v.rwma_seg);
@@ -684,7 +761,7 @@ export function buildReport(v: Values): Report {
   const ds = diastology(v, d);
   const dsBits = [num(v, "e") && `E ${meas(v, "e", 0)}`, num(v, "a") && `A ${meas(v, "a", 0)}`, d.e_a && `E/A ${fmt(d.e_a, 1)}`, num(v, "dt") && `DT ${meas(v, "dt", 0)}`, num(v, "e_sept") && `septal e′ ${meas(v, "e_sept")}`, num(v, "e_lat") && `lateral e′ ${meas(v, "e_lat")}`, d.e_eprime && `average E/e′ ${fmt(d.e_eprime, 1)}`].filter(Boolean);
   if (dsBits.length || ds.graded) {
-    out.push("LV DIASTOLIC FUNCTION", ds.conclusion, ...(dsBits.length ? [`${dsBits.join(", ")}.`] : []), ...(ds.detail ? [ds.detail] : []), "");
+    out.push("LV DIASTOLIC FUNCTION", ds.conclusion, ...(dsBits.length ? [`${dsBits.join(", ")}.`] : []), "");
     if (ds.lap === "elevated" || /^Grade/.test(ds.conclusion)) findings.push(ds.conclusion.replace(/\.$/, ""));
   }
 
@@ -693,8 +770,9 @@ export function buildReport(v: Values): Report {
   const size: string[] = [];
   if (num(v, "rv_basal")) size.push(`basal diameter ${meas(v, "rv_basal", 0)}`);
   if (num(v, "rv_mid")) size.push(`mid ${meas(v, "rv_mid", 0)}`);
+  if (num(v, "rv_long")) size.push(`length ${meas(v, "rv_long", 0)}`);
   if (num(v, "rv_lv")) size.push(`RV:LV ratio ${fmt(num(v, "rv_lv"), 1)}`);
-  const rvDil = [gtxt("rv_basal"), gtxt("rv_mid"), gtxt("rv_lv")].filter(isAbn) as Grade[];
+  const rvDil = [gtxt("rv_basal"), gtxt("rv_mid"), gtxt("rv_long"), gtxt("rv_lv")].filter(isAbn) as Grade[];
   if (size.length) { rv.push(`${rvDil.length ? (rvDil.some((x) => x.level === "severe") ? "Severely dilated" : "Dilated") : "Normal size"} RV (${size.join(", ")}).`); if (rvDil.length) findings.push(`${rvDil.some((x) => x.level === "severe") ? "Severely dilated" : "Dilated"} RV`); }
   if (v.rv_size_vis) { rv.push(`RV size (visual): ${lc(v.rv_size_vis)}.`); if (v.rv_size_vis !== "Normal" && !rvDil.length) findings.push(`${v.rv_size_vis.replace(/ \(.*\)/, "")} RV (visual estimate)`); }
   const fnBits: string[] = [];
@@ -718,7 +796,7 @@ export function buildReport(v: Values): Report {
   else if (num(v, "la_vol")) la.push(`LA volume ${meas(v, "la_vol", 0)} (enter height and weight to index).`);
   if (num(v, "la_area")) { const gr = gtxt("la_area"); la.push(`LA area ${meas(v, "la_area", 0)}${isAbn(gr) ? " (dilated)" : ""}.`); if (isAbn(gr)) { if (d.lavi === undefined) findings.push("Dilated LA"); laMeasAbn = true; } }
   if (v.la_size_vis) { la.push(`LA size (visual): ${lc(v.la_size_vis)}.`); if (v.la_size_vis !== "Normal" && !laMeasAbn && d.lavi === undefined) findings.push(`${v.la_size_vis} LA (visual estimate)`); }
-  if (num(v, "la_rs") !== undefined) { const gr = gtxt("la_rs"); la.push(`LA reservoir strain ${fmt(num(v, "la_rs"), 0)}%${isAbn(gr) ? " (≤ 18%: supports raised LA pressure)" : ""}.`); }
+  if (num(v, "la_rs") !== undefined) { const gr = gtxt("la_rs"); la.push(`LA reservoir strain ${fmt(num(v, "la_rs"), 0)}%${isAbn(gr) ? " (reduced)" : ""}.`); }
   if (la.length) out.push("LEFT ATRIUM", ...la, "");
   const ra: string[] = [];
   const raG = gtxt("ra_area");
@@ -739,7 +817,6 @@ export function buildReport(v: Values): Report {
     const word = ["No significant aortic stenosis", "Mild aortic stenosis", "Moderate aortic stenosis", "Severe aortic stenosis"];
     const disc = grades.length > 1 && worst - best >= 1 && worst >= 2;
     av.push(`${disc ? `Discordant grading (${word[best].toLowerCase()} to ${word[worst].toLowerCase()})` : word[worst]}: ${parts.join(", ")}.`);
-    if (disc) av.push("Check LVOT diameter and alignment; consider low-flow states (SVi < 35 ml/m²).");
     if (worst >= 1) findings.push(disc ? "Aortic stenosis with discordant grading" : word[worst]);
   }
   if (v.ar) { av.push(regurgText("aortic", v.ar, [num(v, "ar_vc") && `VC ${meas(v, "ar_vc")}`, num(v, "ar_pht") && `PHT ${meas(v, "ar_pht", 0)}`, v.desc_ao && v.desc_ao !== "No reversal" && `${v.desc_ao.toLowerCase()} in the descending aorta`])); if (["Moderate", "Severe"].includes(v.ar)) findings.push(`${v.ar} aortic regurgitation`); }
@@ -773,7 +850,7 @@ export function buildReport(v: Values): Report {
   // IVC
   if (num(v, "ivc_d") || v.ivc_collapse) {
     const vent = v.ventilated === "Mechanically ventilated";
-    out.push("IVC", `IVC ${meas(v, "ivc_d") || "–"}${v.ivc_collapse ? `, ${v.ivc_collapse} collapse` : ""}. ${vent ? "Mechanically ventilated: RAP not estimated from IVC." : d.rap !== undefined ? `Estimated RAP ${d.rap} mmHg${d.rap === 3 ? " (0–5)" : d.rap === 8 ? " (5–10)" : " (10–20)"}.` : ""}`.trim(), "");
+    out.push("IVC", `IVC ${meas(v, "ivc_d") || "–"}${v.ivc_collapse ? `, ${v.ivc_collapse} collapse` : ""}. ${vent ? "" : d.rap !== undefined ? `Estimated RAP ${d.rap} mmHg${d.rap === 3 ? " (0–5)" : d.rap === 8 ? " (5–10)" : " (10–20)"}.` : ""}`.trim(), "");
     if (d.rap === 15) findings.push("Dilated, non-collapsing IVC (estimated RAP 15 mmHg)");
   }
   const pf = portalPF(v);
@@ -787,10 +864,12 @@ export function buildReport(v: Values): Report {
   // PH
   const ph = phProbability(v, d);
   if (ph.probability !== "Not assessable") {
-    const lines = [`Echocardiographic probability of pulmonary hypertension: ${ph.probability.toUpperCase()}.`, ph.reason];
-    if (d.rvsp) lines.push(`Estimated RVSP ${fmt(d.rvsp, 0)} mmHg (4V² + RAP ${d.rap ?? "8 assumed"})${d.mpap ? `; estimated mean PAP ~${fmt(d.mpap, 0)} mmHg` : ""}${d.tapse_spap ? `; TAPSE/sPAP ${fmt(d.tapse_spap, 2)} mm/mmHg` : ""}.`);
+    const lines = [`Echocardiographic probability of pulmonary hypertension: ${ph.probability.toUpperCase()}.`];
+    if (num(v, "trv")) lines.push(`TR Vmax ${meas(v, "trv")}.`);
+    if (d.rvsp) lines.push(`Estimated RVSP ${fmt(d.rvsp, 0)} mmHg (RAP ${d.rap ?? "8 assumed"})${d.mpap ? `; estimated mean PAP ~${fmt(d.mpap, 0)} mmHg` : ""}${d.tapse_spap ? `; TAPSE/sPAP ${fmt(d.tapse_spap, 2)} mm/mmHg` : ""}.`);
     out.push("PULMONARY HYPERTENSION", ...lines, "");
-    if (ph.probability !== "Low") findings.push(`${ph.probability} probability of pulmonary hypertension${d.rvsp ? ` (RVSP ~${fmt(d.rvsp, 0)} mmHg)` : ""}`);
+    if (ph.probability !== "Low") findings.push(`${ph.probability} probability of pulmonary hypertension`);
+    if (d.tapse_spap !== undefined && d.tapse_spap < 0.55) findings.push(d.tapse_spap < 0.31 ? "RV–PA uncoupling" : "Reduced RV–PA coupling");
   }
 
 
@@ -814,8 +893,10 @@ export function buildReport(v: Values): Report {
     findings.push(other.replace(/[.\s]+$/, ""));
   }
 
+  findings.push(...late);
   out.push("SUMMARY");
-  if (findings.length) findings.forEach((f, i) => out.push(`${i + 1}. ${f}.`));
+  const noVals = (f: string) => f.replace(/\s*\([^()]*\d[^()]*\)/g, "").trim();
+  if (findings.length) [...new Set(findings.map(noVals))].forEach((f, i) => out.push(`${i + 1}. ${f}.`));
   else out.push("No significant abnormality identified in the parameters recorded.");
   if (v.quality === "Poor" || v.quality === "Very limited") out.push(`Limited by ${v.quality.toLowerCase()} image quality.`);
   return { text: out.join("\n").replace(/\n{3,}/g, "\n\n").trim(), findings };
@@ -839,7 +920,7 @@ function pleuraText(v: Values): { lines: string[]; findings: string[] } {
     lines.push(`Lung point seen on the ${sd}, diagnostic of pneumothorax.`);
     findings.push(`${sd.charAt(0).toUpperCase() + sd.slice(1)} pneumothorax (lung point)`);
   } else if (sl && sl !== "Present bilaterally") {
-    lines.push(`${lp === "Not seen" ? "No lung point seen. " : ""}Absent sliding is consistent with, but not specific for, pneumothorax.`);
+    if (lp === "Not seen") lines.push("No lung point seen.");
     findings.push(`Absent lung sliding ${sl === "Absent bilaterally" ? "bilaterally" : `on the ${sl.replace("Absent ", "")}`}: consider pneumothorax`);
   }
   const b = v.b_lines;
