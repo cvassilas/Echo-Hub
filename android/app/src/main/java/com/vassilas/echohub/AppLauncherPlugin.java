@@ -85,4 +85,15 @@ public class AppLauncherPlugin extends Plugin {
         getContext().startActivity(i);
         call.resolve();
     }
+
+    /** Keep the screen on while scanning (FLAG_KEEP_SCREEN_ON on this window only). */
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        final boolean on = call.getBoolean("on", true);
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            call.resolve();
+        });
+    }
 }

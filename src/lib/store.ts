@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Values } from "./echo";
 
 export interface LinkedApp { packageName: string; label: string }
-export interface Settings { theme: "dark" | "light"; apps: LinkedApp[]; standard: "BSE" | "ASE"; order: "structure" | "view"; email?: string }
+export interface Settings { theme: "dark" | "light"; apps: LinkedApp[]; standard: "BSE" | "ASE"; order: "structure" | "view"; email?: string; keepAwake?: boolean; voicePrompts?: boolean }
 export interface SavedReport { id: string; label: string; created: number; updated: number; values: Values; text?: string }
 
 const KEY = "echo_hub_v1";

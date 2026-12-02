@@ -116,7 +116,20 @@ export function matchOption(f: FieldDef, text: string): string | null {
   return bestScore >= 1 ? best : null;
 }
 
-export type VoiceCommand = "next" | "skip" | "back" | "normal" | "stop" | null;
+/** "go to TAPSE", "enter LVOT VTI", "jump to RV focused": the field (or view) to move to. */
+export function parseGoto(text: string, views: string[]): { key?: string; view?: string } | null {
+  const m = text.toLowerCase().trim().replace(/[.!]$/, "").match(/^(?:go to|goto|jump to|enter|open|change|redo|edit)\s+(.+)$/);
+  if (!m) return null;
+  const target = ` ${wordsToDigits(m[1]).replace(/[′’]/g, "'")} `;
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const view = views.find((v) => norm(target) === norm(v) || norm(target) === norm(v).replace(/^a(\d)c$/, "$1 chamber") || norm(target).replace(/^apical /, "") === norm(v).replace(/^a(\d)c$/, "$1 chamber"));
+  if (view) return { view };
+  for (const { key, a } of ALIAS_LIST) if (FIELD[key] && new RegExp(`(^|\\s)${esc(a)}(\\s|$)`).test(target)) return { key };
+  const byLabel = Object.values(FIELD).find((f) => norm(f.label.replace(/\(.*\)/, "")) === norm(target));
+  return byLabel ? { key: byLabel.key } : null;
+}
+
+export type VoiceCommand = "next" | "skip" | "back" | "normal" | "stop" | "repeat" | null;
 export function voiceCommand(text: string): VoiceCommand {
   const s = text.toLowerCase().trim().replace(/[.!]$/, "");
   if (/^(next|okay next|ok next|done)$/.test(s)) return "next";
@@ -124,5 +137,6 @@ export function voiceCommand(text: string): VoiceCommand {
   if (/^(back|go back|previous)$/.test(s)) return "back";
   if (/^(rest normal|rest of (the )?view normal|all normal)$/.test(s)) return "normal";
   if (/^(stop|stop listening|finish)$/.test(s)) return "stop";
+  if (/^(repeat|say again|what('s| is) next|where am i)$/.test(s)) return "repeat";
   return null;
 }

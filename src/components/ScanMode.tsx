@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { X, ChevronLeft, ChevronRight, SkipForward, ListChecks, FileText, Mic, MicOff, CheckCheck } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, SkipForward, ListChecks, FileText, Mic, MicOff, CheckCheck, Sun, Volume2, VolumeX } from "lucide-react";
 import { useDictation } from "../lib/useDictation";
-import { parseMeasurements, spokenNumber, matchOption, voiceCommand } from "../lib/voice";
+import { parseMeasurements, spokenNumber, matchOption, voiceCommand, parseGoto } from "../lib/voice";
+import { speak, speaking, spokenLabel } from "../lib/speak";
+import { keepAwake } from "../lib/awake";
 import { FIELD, derive, gradeField, checkValues, num, Values } from "../lib/echo";
 import { SCAN_STEPS, SCAN_VIEWS, stepVisible } from "../lib/scan";
-import { setValue } from "../lib/store";
+import { setValue, useData, updateSettings } from "../lib/store";
 import { useBackHandler } from "../lib/nav";
 import { RwmaChart } from "./RwmaChart";
 import { GradeBadge, InfoButton, Sheet, CaveatList, inputCls } from "./ui";
@@ -21,6 +23,13 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
   const [tips, setTips] = useState(false);
   const [jump, setJump] = useState(false);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const { settings } = useData();
+  const awake = settings.keepAwake !== false;
+  const prompts = !!settings.voicePrompts;
+  const lastView = useRef<string | null>(null);
+
+  // Keep the screen on while Scan mode is open (setting, on by default).
+  useEffect(() => { keepAwake(awake); return () => { keepAwake(false); }; }, [awake]);
 
   const visible = useMemo(() => SCAN_STEPS.map((st, i) => ({ st, i })).filter(({ st }) => stepVisible(st, v)), [v]);
   // If the current step became hidden (e.g. MR downgraded), move to the next visible one.
@@ -31,6 +40,17 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
   const current = v[step.key] || "";
 
   useEffect(() => { try { localStorage.setItem(POS_KEY, String(cur.i)); } catch { /* */ } }, [cur.i]);
+  /** Read the current measurement aloud (view name first when the view changes). */
+  const prompt = (force = false) => {
+    if (!prompts && !force) return;
+    const parts: string[] = [];
+    if (force || lastView.current !== step.view) parts.push(step.view.replace(/^A(\d)C$/, "$1 chamber").replace(/^PLAX$/, "Parasternal long axis").replace(/^PSAX$/, "Parasternal short axis"));
+    parts.push(spokenLabel(f.label));
+    if (step.max && num(v, step.key) !== undefined) parts.push(`highest so far ${v[step.key]}`);
+    lastView.current = step.view;
+    speak(parts.join(". "));
+  };
+  useEffect(() => { prompt(); }, [cur.i, prompts]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setDraftVal(step.max ? "" : current);
     setNote(null);
@@ -53,7 +73,7 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
     if (f.kind === "num" || f.kind === "text" || f.kind === "longtext") {
       if (step.max && raw) {
         const n = Number(raw.replace(",", ".")), old = num(v, step.key);
-        if (old !== undefined && Number.isFinite(n) && n <= old) { setNote(`Kept ${old}${f.unit ? ` ${f.unit}` : ""} (higher)`); setTimeout(() => go(1), 700); return; }
+        if (old !== undefined && Number.isFinite(n) && n <= old) { setNote(`Kept ${old}${f.unit ? ` ${f.unit}` : ""} (higher)`); if (prompts) speak(`Kept ${old}`); setTimeout(() => go(1), prompts ? 1400 : 700); return; }
         setValue(step.key, raw);
       } else if (raw !== current) setValue(step.key, raw);
     }
@@ -68,17 +88,30 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
   };
 
   // Voice: numbers fill this box and move on; "mild"/"normal" etc. answer choices; "skip", "back", "next", "rest normal", "stop".
+  const goTo = (target: { key?: string; view?: string }) => {
+    const hit = target.view ? visible.find((x) => x.st.view === target.view)
+      : visible.filter((x) => x.st.key === target.key).sort((a, b) => Math.abs(a.i - cur.i) - Math.abs(b.i - cur.i))[0];
+    if (hit) { setPos(hit.i); if (hit.i === cur.i) prompt(true); return true; }
+    return false;
+  };
   const voice = useDictation((phrase) => {
+    if (speaking()) return; // our own prompt coming back through the microphone
     const cmd = voiceCommand(phrase);
+    if (cmd === "repeat") { prompt(true); return; }
+    const named = parseMeasurements(phrase);
+    const target = named.length ? null : parseGoto(phrase, SCAN_VIEWS); // "change TAPSE 19" just saves it
+    if (target) {
+      if (!goTo(target)) { setNote(target.key ? `${FIELD[target.key].label} isn't in the scan list (or isn't needed for this study)` : "Couldn't find that view"); if (prompts) speak("Not found"); }
+      return;
+    }
     if (cmd === "stop") { voice.stop(); return; }
     if (cmd === "next") { commit(); return; }
     if (cmd === "skip") { go(1); return; }
     if (cmd === "back") { go(-1); return; }
     if (cmd === "normal") { restNormal(); return; }
-    const named = parseMeasurements(phrase);
     const others = named.filter((m) => m.key !== step.key);
     others.forEach((m) => setValue(m.key, m.value));
-    if (others.length) setNote(`Saved ${others.map((m) => `${FIELD[m.key].label.replace(/ \(.*\)$/, "")} ${m.value}`).join(", ")}`);
+    if (others.length) { setNote(`Saved ${others.map((m) => `${FIELD[m.key].label.replace(/ \(.*\)$/, "")} ${m.value}`).join(", ")}`); if (prompts && !named.some((m) => m.key === step.key)) speak(`Saved ${others.map((m) => `${spokenLabel(FIELD[m.key].label)} ${m.value}`).join(", ")}`); }
     if (f.kind === "num") {
       const mine = named.find((m) => m.key === step.key)?.value ?? (others.length ? null : spokenNumber(phrase));
       if (mine) { setDraftVal(mine); commit(mine); }
@@ -109,12 +142,14 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
             <span className="block text-[12px] text-[var(--c-muted)]">{viewSteps.indexOf(cur) + 1} of {viewSteps.length} in view · {idx + 1}/{visible.length} overall</span>
           </button>
           <div className="flex items-center gap-1">
+            <button type="button" onClick={() => updateSettings({ voicePrompts: !prompts })} aria-label={prompts ? "Turn spoken prompts off" : "Turn spoken prompts on"} aria-pressed={prompts}
+              className={`m3-press w-10 h-10 rounded-full flex items-center justify-center ${prompts ? "bg-[var(--c-tonal)] text-[var(--c-on-tonal)]" : "text-[var(--c-text2)]"}`}>{prompts ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}</button>
             <button type="button" onClick={voice.toggle} aria-label={voice.listening ? "Stop voice input" : "Start voice input"} aria-pressed={voice.listening}
               className={`m3-press w-11 h-11 rounded-full flex items-center justify-center ${voice.listening ? "bg-[#E05A4F] text-white animate-pulse" : "text-[var(--c-text2)] border border-[var(--c-border2)]"}`}>{voice.listening ? <Mic className="w-6 h-6" /> : <MicOff className="w-5 h-5" />}</button>
             <button type="button" onClick={() => setJump(true)} aria-label="Jump to a view" className="m3-press w-10 h-10 rounded-full flex items-center justify-center text-[var(--c-text2)]"><ListChecks className="w-6 h-6" /></button>
           </div>
         </div>
-        {voice.listening && <p className="text-[12.5px] text-[var(--c-text2)] truncate">🎙 {voice.transcript.slice(-80) || "Listening… say a value, an answer, or skip / back / rest normal"}</p>}
+        {voice.listening && <p className="text-[12.5px] text-[var(--c-text2)] truncate">🎙 {voice.transcript.slice(-80) || "Listening… say a value or answer, \"go to TAPSE\", skip, back, repeat, rest normal"}</p>}
         {voice.error && <p className="text-[12.5px] text-[#E05A4F]">{voice.error}</p>}
         <div className="h-1.5 rounded-full bg-[var(--c-surface2)] overflow-hidden"><div className="h-full bg-[var(--c-teal)] transition-all" style={{ width: `${((idx + 1) / visible.length) * 100}%` }} /></div>
       </div>
@@ -179,6 +214,14 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
       {jump && (
         <Sheet title="Jump to" onClose={() => setJump(false)}>
           <div className="grid gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              {([["keepAwake", awake, "Keep screen on", Sun], ["voicePrompts", prompts, "Spoken prompts", Volume2]] as const).map(([k, on, label, Icon]) => (
+                <button key={k} type="button" onClick={() => updateSettings({ [k]: !on } as any)} aria-pressed={on}
+                  className={`m3-press min-h-[48px] px-3 rounded-full text-[14px] font-bold flex items-center justify-center gap-1.5 border ${on ? "border-transparent bg-[var(--c-tonal)] text-[var(--c-on-tonal)]" : "border-[var(--c-border2)] text-[var(--c-text2)]"}`}>
+                  <Icon className="w-4 h-4" /> {label}{on ? " ✓" : ""}
+                </button>
+              ))}
+            </div>
             {SCAN_VIEWS.map((view) => {
               const first = visible.find((x) => x.st.view === view);
               if (!first) return null;
