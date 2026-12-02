@@ -35,7 +35,7 @@ export function useData(): Data {
 export const updateSettings = (p: Partial<Settings>) => { const d = getData(); save({ ...d, settings: { ...d.settings, ...p } }); };
 export const setDraft = (p: Partial<Data["draft"]>) => { const d = getData(); save({ ...d, draft: { ...d.draft, ...p } }); };
 export const setValue = (k: string, v: string) => { const d = getData(); save({ ...d, draft: { ...d.draft, values: { ...d.draft.values, [k]: v }, text: undefined } }); };
-export const newDraft = () => { const d = getData(); save({ ...d, draft: { label: "", values: {} } }); };
+export const newDraft = () => { const d = getData(); try { localStorage.removeItem("echo_scan_pos"); } catch { /* */ } save({ ...d, draft: { label: "", values: {} } }); };
 
 export function saveDraftAsReport(): SavedReport {
   const d = getData();

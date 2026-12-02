@@ -125,17 +125,18 @@ export const VexusPlacement = () => (
     <T x={120} y={62} t="3  R posterior axillary: right kidney" s={8.5} c="#dfe6e8" a="start" />
     <T x={120} y={80} t="ECG on for all three; breath hold" s={8.5} c={CAL} a="start" />
 
-    {/* Hepatic vein panel */}
+    {/* Hepatic vein panel: subcostal long axis of the IVC (liver near field, IVC running to the RA on the right) */}
     <g>
       <Sector x={52} y={180} r={100} spread={25} id="vx1">
         <rect x={0} y={180} width={110} height={120} fill={TISSUE} />
-        <path d="M42,180 L42,300 L62,300 L62,180 Z" fill={DARK} />
-        <path d="M62,232 Q80,252 98,278 L90,284 Q74,260 58,244 Z" fill={BLUE} opacity={0.85} />
+        <path d="M14,262 Q52,250 98,232 L104,246 Q56,266 16,278 Z" fill={DARK} />
+        <path d="M44,214 Q56,232 66,252 L58,256 Q48,236 38,218 Z" fill={BLUE} opacity={0.85} />
       </Sector>
-      <Beam x1={52} y1={180} x2={76} y2={258} />
-      <Gate x={73} y={250} ang={-17} />
+      <Beam x1={52} y1={180} x2={52} y2={238} />
+      <Gate x={52} y={232} ang={0} />
+      <T x={86} y={226} t="RA →" s={7.5} c={MUTED} />
+      <T x={36} y={274} t="IVC" s={7.5} c="#dfe6e8" />
       <T x={52} y={300} t="Hepatic vein" s={8.5} c={DOP} b /><T x={52} y={311} t="1–2 cm from IVC" s={7.8} c={MUTED} />
-      <T x={26} y={200} t="IVC" s={7.5} c={MUTED} />
     </g>
     {/* Portal vein panel */}
     <g>

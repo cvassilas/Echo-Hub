@@ -36,42 +36,75 @@ const Svg: React.FC<{ h: number; label: string; children: React.ReactNode }> = (
   <svg viewBox={`0 0 300 ${h}`} role="img" aria-label={label} className="w-full h-auto rounded-xl" style={{ background: BG }}>{children}</svg>
 );
 
-// ---------- VExUS ----------
+// ---------- VExUS (after Beaubien-Souligny et al., Ultrasound J 2020) ----------
+// One cardiac cycle per unit t, QRS at t = 0: S in systole (~0.18), v at end-systole (~0.38), D in early diastole (~0.55), a after the P wave (~0.9).
+// Hepatic and intrarenal venous flow towards the heart is shown below the baseline; portal flow towards the liver above it.
 const HV = [
-  (t: number) => 0.25 * g(t, 0.05, 0.04) - 0.9 * g(t, 0.3, 0.08) - 0.55 * g(t, 0.7, 0.08) - 0.04,
-  (t: number) => 0.3 * g(t, 0.05, 0.04) - 0.4 * g(t, 0.3, 0.08) - 0.85 * g(t, 0.7, 0.08) - 0.04,
-  (t: number) => 0.3 * g(t, 0.05, 0.04) + 0.55 * g(t, 0.3, 0.08) - 0.9 * g(t, 0.7, 0.08),
+  (t: number) => 0.22 * g(t, 0.9, 0.035) - 0.95 * g(t, 0.2, 0.07) + 0.06 * g(t, 0.38, 0.03) - 0.6 * g(t, 0.56, 0.065),
+  (t: number) => 0.28 * g(t, 0.9, 0.035) - 0.42 * g(t, 0.2, 0.07) + 0.08 * g(t, 0.38, 0.03) - 0.9 * g(t, 0.56, 0.065),
+  (t: number) => 0.3 * g(t, 0.9, 0.035) + 0.6 * g(t, 0.22, 0.08) - 0.9 * g(t, 0.56, 0.065),
 ];
 const PV = [
-  (t: number) => 0.5 + 0.05 * Math.cos(2 * Math.PI * t),
-  (t: number) => 0.5 + 0.1 * Math.cos(2 * Math.PI * t),
-  (t: number) => 0.33 + 0.45 * Math.cos(2 * Math.PI * t),
+  (t: number) => 0.5 + 0.05 * Math.cos(2 * Math.PI * (t - 0.6)),
+  (t: number) => 0.5 + 0.11 * Math.cos(2 * Math.PI * (t - 0.6)),
+  (t: number) => 0.33 + 0.45 * Math.cos(2 * Math.PI * (t - 0.6)),
 ];
 const IRV = [
-  (t: number) => -0.45 - 0.05 * Math.sin(2 * Math.PI * t),
-  (t: number) => -(0.6 * g(t, 0.3, 0.08) + 0.5 * g(t, 0.72, 0.08)),
-  (t: number) => -0.75 * g(t, 0.72, 0.1),
+  (t: number) => -0.42 - 0.06 * Math.cos(2 * Math.PI * (t - 0.55)),
+  (t: number) => -(0.55 * g(t, 0.24, 0.07) + 0.6 * g(t, 0.62, 0.08)),
+  (t: number) => -0.75 * g(t, 0.62, 0.1),
 ];
+// Intrarenal arterial signal (above the baseline), same in every column
+const IRA = (t: number) => 0.16 + 0.55 * g(t, 0.12, 0.045) + 0.18 * g(t, 0.3, 0.08) - 0.1 * t;
+
+/** ECG strip: QRS at t = 0 of each cycle. */
+const Ecg: React.FC<{ x: number; y: number; w: number; cycles?: number }> = ({ x, y, w, cycles = 2 }) => {
+  const n = 160, pts: string[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = ((i / n) * cycles) % 1;
+    const f = 0.15 * g(t, 0.88, 0.025) - 0.12 * g(t, 0.985, 0.006) + 1 * g(t, 0.003, 0.007) + 1 * g(t, 1.003, 0.007) - 0.25 * g(t, 0.025, 0.008) + 0.3 * g(t, 0.32, 0.04);
+    pts.push(`${(x + (i / n) * w).toFixed(1)},${(y - f * 10).toFixed(1)}`);
+  }
+  return <path d={`M${pts.join(" L")}`} stroke="#3fbf6f" strokeWidth={1} fill="none" />;
+};
 
 export const Vexus = () => {
-  const cols = [44, 130, 216];
-  const rows: [string, ((t: number) => number)[], number, string[]][] = [
-    ["Hepatic", HV, 54, ["S > D", "S < D", "S reversed"]],
-    ["Portal", PV, 132, ["PF < 30%", "PF 30–49%", "PF ≥ 50%"]],
-    ["Renal", IRV, 168, ["Continuous", "Biphasic S + D", "D only"]],
-  ];
+  const cols = [46, 132, 218];
+  const W = 78;
+  const lab = (x: number, y: number, t: string) => <T x={x} y={y} t={t} s={7.5} c={CAL} b />;
   return (
-    <Svg h={236} label="VExUS Doppler patterns">
-      {["Normal", "Mild", "Severe"].map((c, i) => <T key={c} x={cols[i] + 38} y={14} t={c} s={10.5} b c={i === 0 ? "#2FA37A" : i === 1 ? CAL : RED} />)}
-      {rows.map(([name, fs, base, notes]) => (
-        <g key={name}>
-          <T x={4} y={base + 3} t={name} s={9} c={DOP} a="start" />
-          {fs.map((f, i) => <Trace key={i} x={cols[i]} y={base} w={76} amp={22} f={f} />)}
-          {notes.map((n, i) => <T key={n} x={cols[i] + 38} y={name === "Portal" ? base + 12 : base + 30} t={n} s={8.5} c={MUTED} />)}
+    <Svg h={300} label="VExUS Doppler patterns">
+      {["Normal", "Mild", "Severe"].map((c, i) => <T key={c} x={cols[i] + W / 2} y={13} t={c} s={10.5} b c={i === 0 ? "#2FA37A" : i === 1 ? CAL : RED} />)}
+      {cols.map((x) => <Ecg key={x} x={x} y={30} w={W} />)}
+      <T x={4} y={33} t="ECG" s={8} c="#3fbf6f" a="start" />
+
+      {/* Hepatic vein */}
+      <T x={4} y={68} t="Hepatic" s={9} c={DOP} a="start" /><T x={4} y={78} t="vein" s={9} c={DOP} a="start" />
+      {HV.map((f, i) => <Trace key={i} x={cols[i]} y={66} w={W} amp={24} f={f} />)}
+      {lab(cols[0] + W * 0.1, 94, "S")}{lab(cols[0] + W * 0.28, 84, "D")}{lab(cols[0] + W * 0.45, 56, "a")}{lab(cols[0] + W * 0.19, 60, "v")}
+      {lab(cols[2] + W * 0.11, 46, "S")}{lab(cols[2] + W * 0.28, 94, "D")}
+      {["S > D", "S < D", "S reversed"].map((t, i) => <T key={t} x={cols[i] + W / 2} y={106} t={t} s={8.5} c={MUTED} />)}
+
+      {/* Portal vein */}
+      <T x={4} y={140} t="Portal" s={9} c={DOP} a="start" /><T x={4} y={150} t="vein" s={9} c={DOP} a="start" />
+      {PV.map((f, i) => <Trace key={i} x={cols[i]} y={156} w={W} amp={26} f={f} />)}
+      {["PF < 30%", "PF 30–49%", "PF ≥ 50%"].map((t, i) => <T key={t} x={cols[i] + W / 2} y={172} t={t} s={8.5} c={MUTED} />)}
+
+      {/* Intrarenal: artery above, vein below */}
+      <T x={4} y={206} t="Intra-" s={9} c={DOP} a="start" /><T x={4} y={216} t="renal" s={9} c={DOP} a="start" />
+      {IRV.map((f, i) => (
+        <g key={i}>
+          <Trace x={cols[i]} y={212} w={W} amp={22} f={IRA} color="#c98b86" />
+          <Trace x={cols[i]} y={212} w={W} amp={24} f={f} />
         </g>
       ))}
-      <T x={150} y={216} t="IVC < 2 cm = grade 0. If ≥ 2 cm: mild only = 1, one severe = 2, two+ severe = 3" s={8.5} c={MUTED} />
-      <T x={150} y={229} t="Run an ECG: S is in systole (after the QRS), D in diastole" s={8.5} c={MUTED} />
+      <T x={cols[0] + W + 2} y={196} t="artery" s={7} c="#c98b86" a="end" />
+      <T x={cols[0] + W + 2} y={240} t="vein" s={7} c={WAVE} a="end" />
+      {lab(cols[1] + W * 0.12, 236, "S")}{lab(cols[1] + W * 0.31, 238, "D")}{lab(cols[2] + W * 0.31, 240, "D")}
+      {["Continuous", "Biphasic S + D", "D only"].map((t, i) => <T key={t} x={cols[i] + W / 2} y={254} t={t} s={8.5} c={MUTED} />)}
+
+      <T x={150} y={276} t="IVC < 2 cm = grade 0. If ≥ 2 cm: mild only = 1, one severe = 2, two+ severe = 3" s={8.2} c={MUTED} />
+      <T x={150} y={290} t="Venous flow towards the heart is below the baseline (hepatic, renal)" s={8.2} c={MUTED} />
     </Svg>
   );
 };

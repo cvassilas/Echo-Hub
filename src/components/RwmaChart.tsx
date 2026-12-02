@@ -107,9 +107,9 @@ const Bullseye: React.FC<{ segs: WmCode[]; onTap: (i: number) => void; compact?:
   </svg>
 );
 
-export const RwmaChart: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
+export const RwmaChart: React.FC<{ value: string; onChange: (v: string) => void; initialView?: "bull" | "a4c" | "a2c" | "a3c" }> = ({ value, onChange, initialView = "bull" }) => {
   const [brush, setBrush] = useState<WmCode>("H");
-  const [view, setView] = useState<"bull" | ApicalId>("bull");
+  const [view, setView] = useState<"bull" | ApicalId>(initialView);
   const segs = parseWm(value);
   const sum = summariseWm(value);
   const tap = (i: number) => { const next = [...segs]; next[i] = next[i] === brush ? "." : brush; onChange(serialiseWm(next)); };

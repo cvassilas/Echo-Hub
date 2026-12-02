@@ -63,7 +63,9 @@ export const FIELD_VIEW: Record<string, ViewId> = {
   eff: "sc", eff_depth: "sc", tamponade: "sc", rv_wall: "sc",
   ivc_d: "ivcv", ivc_collapse: "ivcv", hv_pattern: "vexus", pv_vmax: "vexus", pv_vmin: "vexus", pv_pf: "vexus", irv_pattern: "vexus",
   pl_sep_r: "lung", pl_char_r: "lung", pl_sep_l: "lung", pl_char_l: "lung", lung_sliding: "lung", lung_point: "lung", b_lines: "lung", consolidation: "lung", air_bronch: "lung", lus_score: "lung",
-  desc_ao: "ssn",
+  desc_ao: "ssn", ao_arch: "ssn",
+  la_d: "plax", ao_stj: "plax", rvot_d: "psax", rvot_vti: "psax", lv_basal: "a4c", la_vol_4c: "a4c", la_vol_2c: "a4c",
+  pisa_r: "a4c", pisa_va: "a4c", mr_vmax: "a4c", mr_vti: "a4c",
 };
 /** Fields that can also be entered from a second view (same value, shown in both). */
 export const FIELD_VIEW_EXTRA: Record<string, ViewId[]> = {
@@ -148,6 +150,7 @@ export const FIELDS: FieldDef[] = [
   { key: "lv_gls", label: "LV global longitudinal strain", section: "lv", kind: "num", unit: "%", caveats: ["strain"], placeholder: "e.g. -19" },
   { key: "rwma_seg", label: "Regional wall motion (17 segments)", section: "lv", kind: "segments", caveats: ["rwma"] },
   { key: "rwma", label: "Wall motion comment", section: "lv", kind: "text", placeholder: "e.g. tethered inferior wall, LBBB septal motion", advanced: true },
+  { key: "lv_basal", label: "LV basal diameter (A4C)", section: "lv", kind: "num", unit: "cm", caveats: ["linear_lv"], advanced: true },
   { key: "lvot_d", label: "LVOT diameter", section: "lv", kind: "num", unit: "cm", caveats: ["lvot_d"] },
   { key: "lvot_vti", label: "LVOT VTI", section: "lv", kind: "num", unit: "cm", caveats: ["lvot_vti"] },
 
@@ -169,6 +172,9 @@ export const FIELDS: FieldDef[] = [
   // Atria
   { key: "la_size_vis", label: "LA size (visual)", section: "atria", kind: "select", options: ["", "Normal", "Mildly dilated", "Moderately dilated", "Severely dilated"], caveats: ["visual_size", "la_vol"] },
   { key: "ra_size_vis", label: "RA size (visual)", section: "atria", kind: "select", options: ["", "Normal", "Mildly dilated", "Moderately dilated", "Severely dilated"], caveats: ["visual_size", "ra_area"] },
+  { key: "la_d", label: "LA AP diameter (PLAX)", section: "atria", kind: "num", unit: "cm", caveats: ["la_vol"], advanced: true },
+  { key: "la_vol_4c", label: "LA volume, A4C", section: "atria", kind: "num", unit: "ml", caveats: ["la_vol"] },
+  { key: "la_vol_2c", label: "LA volume, A2C", section: "atria", kind: "num", unit: "ml", caveats: ["la_vol"] },
   { key: "la_vol", label: "LA volume (biplane)", section: "atria", kind: "num", unit: "ml", caveats: ["la_vol"] },
   { key: "lavi", label: "LA volume index (if measured directly)", section: "atria", kind: "num", unit: "ml/m²", caveats: ["la_vol"], advanced: true },
   { key: "la_rs", label: "LA reservoir strain (LARS)", section: "atria", kind: "num", unit: "%", caveats: ["strain"], advanced: true },
@@ -177,6 +183,8 @@ export const FIELDS: FieldDef[] = [
 
   // Aorta
   { key: "ao_sinus", label: "Aortic root (sinuses)", section: "aorta", kind: "num", unit: "cm", caveats: ["aorta"] },
+  { key: "ao_stj", label: "Sinotubular junction", section: "aorta", kind: "num", unit: "cm", caveats: ["aorta"], advanced: true },
+  { key: "ao_arch", label: "Aortic arch (suprasternal)", section: "aorta", kind: "num", unit: "cm", caveats: ["aorta"], advanced: true },
   { key: "ao_asc", label: "Proximal ascending aorta", section: "aorta", kind: "num", unit: "cm", caveats: ["aorta"] },
 
   // Aortic valve
@@ -193,6 +201,10 @@ export const FIELDS: FieldDef[] = [
   { key: "mv_morph", label: "MV morphology", section: "mv", kind: "select", options: ["", "Normal", "Thickened", "Annular calcification (MAC)", "Prolapse", "Rheumatic", "Repair / prosthesis"], caveats: ["diast_invalid"] },
   { key: "mr", label: "Mitral regurgitation", section: "mv", kind: "select", options: ["", ...SEV], caveats: ["regurg"] },
   { key: "mr_vc", label: "MR vena contracta", section: "mv", kind: "num", unit: "cm", caveats: ["regurg"], advanced: true },
+  { key: "pisa_r", label: "MR PISA radius", section: "mv", kind: "num", unit: "cm", caveats: ["pisa"], advanced: true },
+  { key: "pisa_va", label: "PISA aliasing velocity", section: "mv", kind: "num", unit: "cm/s", caveats: ["pisa"], advanced: true },
+  { key: "mr_vmax", label: "MR peak velocity (CW)", section: "mv", kind: "num", unit: "m/s", caveats: ["pisa"], advanced: true },
+  { key: "mr_vti", label: "MR VTI (CW)", section: "mv", kind: "num", unit: "cm", caveats: ["pisa"], advanced: true },
   { key: "mr_eroa", label: "MR EROA (PISA)", section: "mv", kind: "num", unit: "cm²", caveats: ["pisa"], advanced: true },
   { key: "mv_meanpg", label: "MV mean gradient", section: "mv", kind: "num", unit: "mmHg", caveats: ["ms_grade"], advanced: true },
   { key: "mv_pht", label: "MV pressure half-time", section: "mv", kind: "num", unit: "ms", caveats: ["ms_grade"], advanced: true },
@@ -210,6 +222,8 @@ export const FIELDS: FieldDef[] = [
   { key: "tr_vc", label: "TR vena contracta", section: "tv", kind: "num", unit: "cm", caveats: ["regurg"], advanced: true },
 
   // Pulmonary valve
+  { key: "rvot_d", label: "RVOT diameter (PSAX, below pulmonary valve)", section: "pv", kind: "num", unit: "cm", caveats: ["qpqs"], advanced: true },
+  { key: "rvot_vti", label: "RVOT VTI", section: "pv", kind: "num", unit: "cm", caveats: ["pvr", "qpqs"] },
   { key: "pv_at", label: "RVOT acceleration time", section: "pv", kind: "num", unit: "ms", caveats: ["pvat"] },
   { key: "pv_notch", label: "RVOT Doppler notching", section: "pv", kind: "select", options: ["", "No", "Yes (mid-systolic)"] },
   { key: "pa_d", label: "Main PA diameter", section: "pv", kind: "num", unit: "mm", advanced: true },
@@ -269,7 +283,7 @@ const bySex = (sex: Sex, m: number, f: number) => (sex === "F" ? f : m);
 
 // ---------- Derived values ----------
 export interface Derived {
-  bsa?: number; lvot_area?: number; sv?: number; svi?: number; co?: number; ci?: number;
+  bsa?: number; lvot_area?: number; sv?: number; svi?: number; co?: number; ci?: number; la_vol_bp?: number; rvot_area?: number; qp?: number; qp_qs?: number; pvr?: number; mr_eroa_calc?: number; mr_rvol?: number;
   ef_calc?: number; ef_4c?: number; ef_2c?: number; edv_bp?: number; esv_bp?: number; edvi?: number; esvi?: number; fs?: number; rwt?: number; lv_mass?: number; lvmi?: number;
   lavi?: number; e_a?: number; e_eprime?: number; e_sept_ratio?: number; rap?: number; rvsp?: number; mpap?: number;
   tapse_spap?: number; fac?: number; ava?: number; avai?: number; dvi?: number; av_peakpg?: number; mva_pht?: number;
@@ -295,6 +309,17 @@ export function derive(v: Values): Derived {
   if (d.sv && d.bsa) d.svi = d.sv / d.bsa;
   if (d.sv && hr) d.co = (d.sv * hr) / 1000;
   if (d.co && d.bsa) d.ci = d.co / d.bsa;
+  // Right-sided flow, shunt ratio and Doppler PVR (Abbas 2003)
+  const rvotD = num(v, "rvot_d"), rvotVti = num(v, "rvot_vti"), trvN = num(v, "trv");
+  if (rvotD) d.rvot_area = Math.PI * (rvotD / 2) ** 2;
+  if (d.rvot_area && rvotVti) d.qp = d.rvot_area * rvotVti;
+  if (d.qp && d.sv) d.qp_qs = d.qp / d.sv;
+  if (trvN && rvotVti) d.pvr = (10 * trvN) / rvotVti + 0.16;
+  // MR PISA: EROA = 2πr² × Va / Vmax; RVol = EROA × VTI
+  const pr_ = num(v, "pisa_r"), va = num(v, "pisa_va"), mrv = num(v, "mr_vmax"), mrvti = num(v, "mr_vti");
+  if (pr_ && va && mrv) d.mr_eroa_calc = (2 * Math.PI * pr_ ** 2 * va) / (mrv * 100);
+  const eroaUse = num(v, "mr_eroa") ?? d.mr_eroa_calc;
+  if (eroaUse && mrvti) d.mr_rvol = eroaUse * mrvti;
   // Monoplane EFs and a biplane estimate from the A4C and A2C volumes (mean of the two planes)
   const ed4 = num(v, "edv_4c"), es4 = num(v, "esv_4c"), ed2 = num(v, "edv_2c"), es2 = num(v, "esv_2c");
   if (ed4 && es4 !== undefined && ed4 > es4) d.ef_4c = ((ed4 - es4) / ed4) * 100;
@@ -310,7 +335,9 @@ export function derive(v: Values): Derived {
   if (lvidd && pw) d.rwt = (2 * pw) / lvidd;
   if (lvidd && ivs && pw) d.lv_mass = 0.8 * 1.04 * ((ivs + lvidd + pw) ** 3 - lvidd ** 3) + 0.6;
   if (d.lv_mass && d.bsa) d.lvmi = d.lv_mass / d.bsa;
-  const laVol = num(v, "la_vol");
+  const la4 = num(v, "la_vol_4c"), la2 = num(v, "la_vol_2c");
+  if (la4 && la2) d.la_vol_bp = (la4 + la2) / 2;
+  const laVol = num(v, "la_vol") ?? d.la_vol_bp ?? la4 ?? la2;
   d.lavi = num(v, "lavi") ?? (laVol && d.bsa ? laVol / d.bsa : undefined);
   const e = num(v, "e"), a = num(v, "a"), es = num(v, "e_sept"), el = num(v, "e_lat");
   if (e && a) d.e_a = e / a;
@@ -335,6 +362,7 @@ export function derive(v: Values): Derived {
 }
 
 export const DERIVED_LABELS: Partial<Record<keyof Derived, [string, string, number]>> = {
+  la_vol_bp: ["LA volume (mean A4C/A2C)", "ml", 0], qp: ["Qp (RVOT flow)", "ml", 0], qp_qs: ["Qp:Qs", "", 2], pvr: ["PVR estimate (Abbas)", "WU", 1], mr_eroa_calc: ["MR EROA (PISA)", "cm²", 2], mr_rvol: ["MR regurgitant volume", "ml", 0],
   bsa: ["BSA (Mosteller)", "m²", 2], sv: ["Stroke volume", "ml", 0], svi: ["SV index", "ml/m²", 0], co: ["Cardiac output", "L/min", 1], ci: ["Cardiac index", "L/min/m²", 1],
   ef_4c: ["EF, A4C monoplane", "%", 0], ef_2c: ["EF, A2C monoplane", "%", 0], edv_bp: ["Biplane EDV (mean A4C/A2C)", "ml", 0], esv_bp: ["Biplane ESV (mean A4C/A2C)", "ml", 0],
   ef_calc: ["EF from volumes", "%", 0], edvi: ["EDV index", "ml/m²", 0], esvi: ["ESV index", "ml/m²", 0], fs: ["Fractional shortening", "%", 0],
@@ -389,6 +417,9 @@ export const GRADERS: Record<string, Grader> = {
   lvot_vti: (n) => n < 18 ? g("mild", "Low (< 18 cm): low stroke volume") : n > 25 ? g("info", "High (> 25 cm)") : g("normal", "Normal (18–25 cm)"),
   rv_basal: (n, v) => { const hi = stdOf(v) === "BSE" ? (sexOf(v) === "F" ? 43 : 47) : 41; if (stdOf(v) === "BSE" && !sexOf(v)) return g("info", "Enter sex to grade"); return n > hi ? g("mild", `Dilated (> ${hi} mm)`) : g("normal", `Normal (≤ ${hi} mm)`); },
   rv_mid: (n, v) => { if (stdOf(v) === "BSE" && !sexOf(v)) return g("info", "Enter sex to grade"); const hi = stdOf(v) === "BSE" ? (sexOf(v) === "F" ? 35 : 42) : 35; return n > hi ? g("mild", `Dilated (> ${hi} mm)`) : g("normal", `Normal (≤ ${hi} mm)`); },
+  la_d: (n, v) => { const hi = sexOf(v) === "F" ? 3.8 : 4.0; return n > hi ? g("mild", `Dilated (> ${hi} cm)`) : g("normal", `Normal (≤ ${hi} cm)`); },
+  rvot_d: (n) => n > 2.7 ? g("mild", "Dilated (> 2.7 cm)") : g("normal", "Normal (≤ 2.7 cm)"),
+  rvot_vti: (n) => n < 12 ? g("mild", "Low (< 12 cm)") : g("normal", "≥ 12 cm"),
   rv_long: (n) => n > 83 ? g("mild", "Dilated (> 83 mm)") : g("normal", "Normal (≤ 83 mm)"),
   rv_lv: (n) => n > 1.0 ? g("severe", "Severely dilated (> 1.0)") : n > 0.6 ? g("moderate", "Dilated (0.6–1.0)") : g("normal", "Normal (≤ 0.6)"),
   tapse: (n) => n < 17 ? g("moderate", "Reduced (< 17 mm)") : g("normal", "Normal (≥ 17 mm)"),
@@ -483,6 +514,11 @@ export const DERIVED_GRADERS: Partial<Record<keyof Derived, (n: number, v: Value
   avai: (n) => n < 0.6 ? g("severe", "< 0.6 cm²/m² (severe)") : g("info", "≥ 0.6 cm²/m²"),
   dvi: (n) => n < 0.25 ? g("severe", "< 0.25 (severe)") : n < 0.5 ? g("moderate", "0.25–0.5") : g("normal", "≥ 0.5"),
   mva_pht: (n) => n > 1.5 ? g("mild", "> 1.5 cm² (mild)") : n >= 1.0 ? g("moderate", "1.0–1.5 cm² (moderate)") : g("severe", "< 1.0 cm² (severe)"),
+  qp_qs: (n) => n > 1.5 ? g("moderate", "> 1.5: significant left-to-right shunt") : n < 0.9 ? g("info", "< 1: check for right-to-left shunt") : g("normal", "≈ 1"),
+  pvr: (n) => n > 5 ? g("severe", "> 5 WU") : n > 2 ? g("moderate", "> 2 WU (raised)") : g("normal", "≤ 2 WU"),
+  mr_eroa_calc: (n) => GRADERS.mr_eroa(n, {}, {}),
+  mr_rvol: (n) => n >= 60 ? g("severe", "≥ 60 ml (severe primary MR)") : n >= 45 ? g("moderate", "45–59 ml (severe if secondary MR)") : n >= 30 ? g("moderate", "30–44 ml (moderate)") : g("mild", "< 30 ml"),
+  la_vol_bp: () => g("info", "Mean of A4C and A2C"),
   tapse_spap: (n) => n < 0.31 ? g("severe", "< 0.31 (RV–PA uncoupling range)") : n < 0.55 ? g("moderate", "< 0.55 (supports PH / reduced RV–PA coupling)") : g("normal", "≥ 0.55"),
   rvsp: (n) => n >= 35 ? g("moderate", "Raised (≥ 35 mmHg)") : g("normal", "< 35 mmHg"),
 };
@@ -508,6 +544,8 @@ const PLAUSIBLE: Record<string, [number, number]> = {
   av_vmax: [0.6, 7], av_meanpg: [1, 120], av_vti: [10, 200], ar_vc: [0.05, 1.2], ar_pht: [50, 1000],
   mr_vc: [0.05, 1.5], mr_eroa: [0.01, 1.5], mv_meanpg: [0.5, 40], mv_pht: [30, 500],
   e: [20, 200], a: [15, 180], dt: [70, 400], ivrt: [30, 160], e_sept: [2, 20], e_lat: [2, 25],
+  la_d: [1.5, 8], ao_stj: [1.5, 6], ao_arch: [1.5, 6], rvot_d: [1, 4.5], rvot_vti: [4, 40], lv_basal: [2, 9], la_vol_4c: [10, 300], la_vol_2c: [10, 300],
+  pisa_r: [0.2, 2], pisa_va: [15, 80], mr_vmax: [2, 8], mr_vti: [40, 300],
   trv: [1, 6], tr_vc: [0.05, 2.5], pv_at: [40, 200], pa_d: [12, 50], ivc_d: [0.3, 3.5], eff_depth: [1, 60],
 };
 
@@ -734,6 +772,7 @@ export function buildReport(v: Values): Report {
     if (v.lv_size_vis !== "Normal" && !isAbn(lvidd) && !isAbn(edviG ?? null)) findings.push(`${v.lv_size_vis} LV (visual estimate)`);
   }
   if (num(v, "lvidd")) { lv.push(`LVIDd ${meas(v, "lvidd")}${lvidd ? ` (${lc(lvidd.text.replace(/ \(.*\)/, ""))})` : ""}.`); if (isAbn(lvidd)) findings.push(`${lvidd!.text.replace(/ \(.*\)/, "")} LV`); }
+  if (num(v, "lv_basal")) lv.push(`LV basal diameter (A4C) ${meas(v, "lv_basal")}.`);
   const iv = gtxt("ivsd"), pw = gtxt("lvpwd");
   if (num(v, "ivsd") || num(v, "lvpwd")) {
     lv.push(`Wall thickness IVSd ${meas(v, "ivsd") || "–"}, LVPWd ${meas(v, "lvpwd") || "–"}${d.rwt ? `, RWT ${fmt(d.rwt, 2)}` : ""}${d.lvmi ? `, LV mass index ${fmt(d.lvmi, 0)} g/m²` : ""}.`);
@@ -752,7 +791,8 @@ export function buildReport(v: Values): Report {
   if (num(v, "mapse")) lv.push(`Lateral MAPSE ${meas(v, "mapse", 0)}.`);
   if (num(v, "lv_gls") !== undefined) { const gr = gtxt("lv_gls"); lv.push(`LV GLS −${fmt(Math.abs(num(v, "lv_gls")!), 1)}%${gr ? ` (${lc(gr.text.replace(/ \(.*\)/, ""))})` : ""}.`); if (isAbn(gr)) findings.push(`${gr!.level === "borderline" ? "Borderline" : "Reduced"} LV global longitudinal strain (−${fmt(Math.abs(num(v, "lv_gls")!), 1)}%)`); }
   if (d.sv) {
-    lv.push(`LVOT VTI ${meas(v, "lvot_vti")}, stroke volume ${fmt(d.sv, 0)} ml${d.svi ? ` (SVi ${fmt(d.svi, 0)} ml/m²)` : ""}${d.co ? `, cardiac output ${fmt(d.co, 1)} L/min${d.ci ? ` (CI ${fmt(d.ci, 1)})` : ""}` : ""}.`);
+    lv.push(`LVOT VTI ${meas(v, "lvot_vti")}, stroke volume ${fmt(d.sv, 0)} ml${d.svi ? ` (SVi ${fmt(d.svi, 0)} ml/m²)` : ""}${d.co ? `, cardiac output ${fmt(d.co, 1)} L/min${d.ci ? ` (CI ${fmt(d.ci, 1)})` : ""}` : ""}${d.qp_qs ? `. Qp:Qs ${fmt(d.qp_qs, 2)}` : ""}.`);
+    if (d.qp_qs !== undefined && d.qp_qs > 1.5) findings.push("Raised Qp:Qs, suggesting a left-to-right shunt");
     if (d.svi !== undefined && d.svi < 35) findings.push(`Low stroke volume index (${fmt(d.svi, 0)} ml/m²)`);
   } else if (num(v, "lvot_vti")) { lv.push(`LVOT VTI ${meas(v, "lvot_vti")}.`); const gr = gtxt("lvot_vti"); if (gr && gr.level === "mild") findings.push(`Low LVOT VTI (${meas(v, "lvot_vti")})`); }
   if (lv.length) out.push("LEFT VENTRICLE", ...lv, "");
@@ -792,8 +832,9 @@ export function buildReport(v: Values): Report {
   // Atria
   const la: string[] = [];
   let laMeasAbn = false;
-  if (d.lavi !== undefined) { const gr = laviGrade(d.lavi, stdOf(v)); la.push(`LA: ${lc(gr.text.replace(/ \(.*\)/, ""))} (LAVI ${fmt(d.lavi, 0)} ml/m²${num(v, "la_vol") ? `, volume ${meas(v, "la_vol", 0)}` : ""}).`); if (isAbn(gr)) { laMeasAbn = true; findings.push(`${gr.text.replace(/ \(.*\)/, "")} LA`); } }
+  if (d.lavi !== undefined) { const gr = laviGrade(d.lavi, stdOf(v)); la.push(`LA: ${lc(gr.text.replace(/ \(.*\)/, ""))} (LAVI ${fmt(d.lavi, 0)} ml/m²${num(v, "la_vol") ? `, volume ${meas(v, "la_vol", 0)}` : d.la_vol_bp ? `, biplane volume ${fmt(d.la_vol_bp, 0)} ml` : ""}).`); if (isAbn(gr)) { laMeasAbn = true; findings.push(`${gr.text.replace(/ \(.*\)/, "")} LA`); } }
   else if (num(v, "la_vol")) la.push(`LA volume ${meas(v, "la_vol", 0)} (enter height and weight to index).`);
+  if (num(v, "la_d")) { const gr = gtxt("la_d"); la.push(`LA AP diameter ${meas(v, "la_d")}${isAbn(gr) ? " (dilated)" : ""}.`); if (isAbn(gr) && d.lavi === undefined) { findings.push("Dilated LA"); laMeasAbn = true; } }
   if (num(v, "la_area")) { const gr = gtxt("la_area"); la.push(`LA area ${meas(v, "la_area", 0)}${isAbn(gr) ? " (dilated)" : ""}.`); if (isAbn(gr)) { if (d.lavi === undefined) findings.push("Dilated LA"); laMeasAbn = true; } }
   if (v.la_size_vis) { la.push(`LA size (visual): ${lc(v.la_size_vis)}.`); if (v.la_size_vis !== "Normal" && !laMeasAbn && d.lavi === undefined) findings.push(`${v.la_size_vis} LA (visual estimate)`); }
   if (num(v, "la_rs") !== undefined) { const gr = gtxt("la_rs"); la.push(`LA reservoir strain ${fmt(num(v, "la_rs"), 0)}%${isAbn(gr) ? " (reduced)" : ""}.`); }
@@ -831,7 +872,7 @@ export function buildReport(v: Values): Report {
     mv.push(`${w ? `${w} mitral stenosis` : "Mitral stenosis assessment"}: ${parts.join(", ")}.`);
     if (w) findings.push(`${w} mitral stenosis`);
   }
-  if (v.mr) { mv.push(regurgText("mitral", v.mr, [num(v, "mr_vc") && `VC ${meas(v, "mr_vc")}`, num(v, "mr_eroa") && `EROA ${meas(v, "mr_eroa", 2)}`])); if (["Moderate", "Severe"].includes(v.mr)) findings.push(`${v.mr} mitral regurgitation`); }
+  if (v.mr) { const eroa = num(v, "mr_eroa") ?? d.mr_eroa_calc; mv.push(regurgText("mitral", v.mr, [num(v, "mr_vc") && `VC ${meas(v, "mr_vc")}`, eroa !== undefined && `EROA ${fmt(eroa, 2)} cm²${num(v, "mr_eroa") === undefined ? " (PISA)" : ""}`, d.mr_rvol !== undefined && `RVol ${fmt(d.mr_rvol, 0)} ml`])); if (["Moderate", "Severe"].includes(v.mr)) findings.push(`${v.mr} mitral regurgitation`); }
   if (mv.length) val.push(`Mitral valve: ${mv.join(" ")}`);
 
   const tv: string[] = [];
@@ -844,7 +885,9 @@ export function buildReport(v: Values): Report {
   // Aorta
   const ao: string[] = [];
   if (num(v, "ao_sinus")) { const gr = gtxt("ao_sinus"); ao.push(`Sinuses ${meas(v, "ao_sinus")}${isAbn(gr) ? " (dilated)" : ""}`); if (isAbn(gr)) findings.push("Dilated aortic root"); }
+  if (num(v, "ao_stj")) ao.push(`STJ ${meas(v, "ao_stj")}`);
   if (num(v, "ao_asc")) { const gr = gtxt("ao_asc"); ao.push(`proximal ascending aorta ${meas(v, "ao_asc")}${isAbn(gr) ? " (dilated)" : ""}`); if (isAbn(gr)) findings.push("Dilated ascending aorta"); }
+  if (num(v, "ao_arch")) ao.push(`arch ${meas(v, "ao_arch")}`);
   if (ao.length) out.push("AORTA", `${ao.join(", ")}.`, "");
 
   // IVC
@@ -867,6 +910,7 @@ export function buildReport(v: Values): Report {
     const lines = [`Echocardiographic probability of pulmonary hypertension: ${ph.probability.toUpperCase()}.`];
     if (num(v, "trv")) lines.push(`TR Vmax ${meas(v, "trv")}.`);
     if (d.rvsp) lines.push(`Estimated RVSP ${fmt(d.rvsp, 0)} mmHg (RAP ${d.rap ?? "8 assumed"})${d.mpap ? `; estimated mean PAP ~${fmt(d.mpap, 0)} mmHg` : ""}${d.tapse_spap ? `; TAPSE/sPAP ${fmt(d.tapse_spap, 2)} mm/mmHg` : ""}.`);
+    if (d.pvr !== undefined) lines.push(`Estimated PVR ${fmt(d.pvr, 1)} WU (TRV/RVOT VTI).`);
     out.push("PULMONARY HYPERTENSION", ...lines, "");
     if (ph.probability !== "Low") findings.push(`${ph.probability} probability of pulmonary hypertension`);
     if (d.tapse_spap !== undefined && d.tapse_spap < 0.55) findings.push(d.tapse_spap < 0.31 ? "RV–PA uncoupling" : "Reduced RV–PA coupling");
@@ -895,11 +939,71 @@ export function buildReport(v: Values): Report {
 
   findings.push(...late);
   out.push("SUMMARY");
-  const noVals = (f: string) => f.replace(/\s*\([^()]*\d[^()]*\)/g, "").trim();
-  if (findings.length) [...new Set(findings.map(noVals))].forEach((f, i) => out.push(`${i + 1}. ${f}.`));
+  const lines = conciseSummary([...findings, ...late]);
+  if (lines.length) lines.forEach((f, i) => out.push(`${i + 1}. ${f}`));
   else out.push("No significant abnormality identified in the parameters recorded.");
   if (v.quality === "Poor" || v.quality === "Very limited") out.push(`Limited by ${v.quality.toLowerCase()} image quality.`);
   return { text: out.join("\n").replace(/\n{3,}/g, "\n\n").trim(), findings };
+}
+
+/**
+ * Concise conclusions: one line per system, no values, no explanations.
+ * Findings are grouped (LV, diastology/LA, right heart, valves, aorta, pressures and congestion, pericardium, lungs, other).
+ */
+const SUMMARY_GROUPS: [string, RegExp][] = [
+  ["valves", /stenosis|regurgitation|prosthe|valve|vegetation/i],
+  ["diast", /diastolic|filling pressure|LA pressure|\bLA\b|left atri/i],
+  ["right", /\bRV\b|\bRA\b|RV–PA|right ventric|right atri/i],
+  ["lv", /\bLV\b|wall motion|septal thickening|hypertroph|remodelling|stroke volume|LVOT VTI|cardiac (output|index)|systolic function|Takotsubo/i],
+  ["aorta", /aort|sinus|ascending|arch/i],
+  ["press", /IVC|VExUS|venous congestion|pulmonary hypertension|\bRAP\b|Qp:Qs|shunt|PVR/i],
+  ["peri", /pericardial|tamponade/i],
+  ["lung", /pleural|B-lines|pneumothorax|consolidation|lung sliding|lung point|aeration/i],
+];
+export function conciseSummary(findings: string[]): string[] {
+  const clean = (f: string) => f
+    .replace(/\s*\([^()]*\)/g, "")                         // no bracketed values or detail
+    .replace(/ with smooth pleura:\s*pattern of /i, " in keeping with ")
+    .replace(/ with irregular pleura and spared areas:\s*pattern suggesting /i, ", suggesting ")
+    .replace(/, raised LA pressure/i, " with raised LA pressure")
+    .replace(/:\s*pattern of /i, " in keeping with ")
+    .replace(/:\s*pattern suggesting /i, ", suggesting ")
+    .replace(/,?\s*WMSI [\d.]+/i, "")
+    .replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim();
+  const seen = new Set<string>();
+  const groups = new Map<string, string[]>();
+  for (const raw of findings) {
+    const f = clean(raw); if (!f) continue;
+    const k = f.toLowerCase(); if (seen.has(k)) continue; seen.add(k);
+    const g = SUMMARY_GROUPS.find(([, re]) => re.test(f))?.[0] ?? "other";
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g)!.push(f);
+  }
+  const lower = (x: string) => (/^[A-Z][a-z]/.test(x) && !/^(LV|RV|LA|RA|IVC|VExUS|TAPSE|PVR|Qp)/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x);
+  const order = ["lv", "diast", "right", "valves", "aorta", "press", "peri", "lung", "other"];
+  // Merge size + function ("Mildly dilated LV with moderately impaired systolic function")
+  const mergeChamber = (xs: string[], ch: "LV" | "RV") => {
+    const si = xs.findIndex((x) => new RegExp(`(dilated|Small[^;]*) ${ch}$`, "i").test(x) && !/visual/i.test(x));
+    const fi = xs.findIndex((x) => new RegExp(`${ch} systolic function$`).test(x));
+    if (si < 0 || fi < 0) return xs;
+    const merged = `${xs[si]} with ${lower(xs[fi].replace(new RegExp(` ${ch} systolic function$`), " systolic function"))}`;
+    return [merged, ...xs.filter((_, i) => i !== si && i !== fi)];
+  };
+  // Same-severity regurgitation ("Moderate mitral and tricuspid regurgitation")
+  const mergeRegurg = (xs: string[]) => {
+    const bySev = new Map<string, string[]>(); const rest: string[] = [];
+    for (const x of xs) { const m = x.match(/^(Trace|Mild|Moderate|Severe) (mitral|tricuspid|aortic|pulmonary) regurgitation$/i); if (m) { const k = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(); bySev.set(k, [...(bySev.get(k) || []), m[2].toLowerCase()]); } else rest.push(x); }
+    const out = [...bySev.entries()].map(([sev, vs]) => `${sev} ${vs.length > 1 ? `${vs.slice(0, -1).join(", ")} and ${vs[vs.length - 1]}` : vs[0]} regurgitation`);
+    return [...rest.filter((x) => /stenosis/i.test(x)), ...out, ...rest.filter((x) => !/stenosis/i.test(x))];
+  };
+  if (groups.has("lv")) groups.set("lv", mergeChamber(groups.get("lv")!, "LV"));
+  if (groups.has("right")) groups.set("right", mergeChamber(groups.get("right")!, "RV"));
+  if (groups.has("valves")) groups.set("valves", mergeRegurg(groups.get("valves")!));
+  return order.filter((g) => groups.has(g)).map((g) => {
+    const xs = groups.get(g)!;
+    const joined = xs.map((x, i) => (i ? lower(x) : x)).join(g === "other" ? ". " : "; ");
+    return `${joined}.`;
+  });
 }
 
 function pleuraText(v: Values): { lines: string[]; findings: string[] } {

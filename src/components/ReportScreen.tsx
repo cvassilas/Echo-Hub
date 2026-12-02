@@ -2,6 +2,8 @@ import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Copy, Share2, Save, FilePlus2, FolderOpen, Check, Trash2, FileDown, BookPlus } from "lucide-react";
 import { toLogEntry, sendToClinicalLogs } from "../lib/clinicalLogs";
 import { RwmaChart } from "./RwmaChart";
+import { ScanMode } from "./ScanMode";
+import { ScanLine } from "lucide-react";
 import { Share } from "@capacitor/share";
 import { Capacitor } from "@capacitor/core";
 import { FIELDS, SECTIONS, VIEW_SECTIONS, FIELD_VIEW, fieldInView, checkValues, type Check as ValueCheck, ViewId, SectionId, FieldDef, Derived, derive, gradeField, buildReport, phProbability, diastology, DERIVED_LABELS, DERIVED_GRADERS, fmt, num, vexusApplies, vexus, hvLevel, pvLevel, irvLevel, portalPF } from "../lib/echo";
@@ -44,6 +46,7 @@ export const ReportScreen: React.FC = () => {
   const [more, setMore] = useState<Record<string, boolean>>({});
   const [tips, setTips] = useState<FieldDef | null>(null);
   const [showReport, setShowReport] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
   const [savedMsg, setSavedMsg] = useState(false);
   const filled = Object.values(v).filter((x) => String(x || "").trim()).length;
@@ -55,6 +58,11 @@ export const ReportScreen: React.FC = () => {
   return (
     <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-4 lg:items-start">
     <div className="space-y-3">
+      <button type="button" onClick={() => setScanning(true)}
+        className="m3-press w-full min-h-[60px] rounded-2xl bg-[var(--c-teal)] text-[var(--c-on-primary)] text-[17px] font-bold flex items-center justify-center gap-2">
+        <ScanLine className="w-6 h-6" /> {Object.values(draft.values).some((x) => String(x || "").trim()) ? "Continue scan" : "Start scan"}
+      </button>
+      {scanning && <ScanMode values={v} onClose={() => setScanning(false)} onFinish={() => { setScanning(false); setShowReport(true); }} />}
       <div className={`${card} p-3 space-y-2`}>
         <div className="flex gap-2">
           <input aria-label="Study label" value={draft.label} onChange={(e) => setDraft({ label: e.target.value })} placeholder="Label, e.g. ICU bed 4 (no names)" className={inputCls} />
@@ -241,7 +249,7 @@ const chipsWide = (f: FieldDef) => (f.options || []).filter(Boolean).join("").le
 
 /** Value probably entered in the wrong unit → suggested corrected value. */
 const MM_KEYS = new Set(["tapse", "mapse", "rv_basal", "rv_mid", "rv_long", "lvot_d_mm"]);
-function unitHint(f: FieldDef, raw: string): { to: string; why: string } | null {
+export function unitHint(f: FieldDef, raw: string): { to: string; why: string } | null {
   const n = Number(raw.replace(",", "."));
   if (f.kind !== "num" || !raw.trim() || !Number.isFinite(n) || n <= 0) return null;
   const r = (x: number) => String(Math.round(x * 100) / 100);

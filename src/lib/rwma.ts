@@ -50,9 +50,12 @@ export function summariseWm(s?: string): WmSummary | null {
     parts.push(`${st.label.toLowerCase()}: ${[...whole, rest].filter(Boolean).join(", ")}`);
   }
   let text: string;
+  let short = "";
   if (!abnormal.length) text = scored.length === 17 ? "Normal regional wall motion in all 17 segments." : `Normal regional wall motion in the ${scored.length} segments assessed.`;
   else {
     const terr = Object.entries(TERRITORY).filter(([, segs]) => abnormal.some((n) => segs.includes(n))).map(([t]) => t);
+    const apicalAll0 = [13, 14, 15, 16, 17].every((n) => abnormal.includes(n)) && [1, 2, 3, 4, 5, 6].every((n) => a[n - 1] === "N");
+    short = apicalAll0 && terr.length > 1 ? "Apical regional wall motion abnormality with basal sparing" : terr.length === 1 ? `Regional wall motion abnormality, ${terr[0]} territory` : `Regional wall motion abnormality, ${terr.join(" and ")} territories`;
     const apicalAll = [13, 14, 15, 16, 17].every((n) => abnormal.includes(n));
     const basalNormal = [1, 2, 3, 4, 5, 6].every((n) => a[n - 1] === "N");
     const pattern = apicalAll && basalNormal && terr.length > 1
@@ -62,7 +65,7 @@ export function summariseWm(s?: string): WmSummary | null {
   }
   if (wmsi !== undefined) text += ` Wall motion score index ${wmsi.toFixed(2)} (${scored.length} segments).`;
   if (notSeen.length) text += ` ${notSeen.length} segment${notSeen.length > 1 ? "s" : ""} not seen.`;
-  const finding = abnormal.length ? `Regional wall motion abnormality (${parts.join("; ")})${wmsi !== undefined ? `, WMSI ${wmsi.toFixed(2)}` : ""}` : undefined;
+  const finding = abnormal.length ? short : undefined;
   return { scored: scored.length, wmsi, abnormal, text, finding };
 }
 
