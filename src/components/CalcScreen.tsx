@@ -19,6 +19,15 @@ function eesSingleBeat(sbp: number, dbp: number, sv: number, ef: number, pep: nu
   return (dbp - endEst * 0.9 * sbp) / (endEst * sv);
 }
 const vacGrade = (r: number) => r <= 1 ? gr("normal", "Coupled (≤ 1.0)") : r <= 1.36 ? gr("mild", "Mildly uncoupled (1.0–1.36)") : gr("moderate", "Uncoupled (> 1.36)");
+/** Conditions that change cerebral velocities: shown with every TCD reading. */
+function tcdConditions(paco2?: number, hb?: number, temp?: number) {
+  const out: { label: string; value?: number; unit: string; dp: number; grade?: Grade | null; note?: string }[] = [];
+  if (paco2 !== undefined) out.push({ label: "PaCO2", value: paco2, unit: "kPa", dp: 1, grade: paco2 > 6 ? gr("moderate", "Hypercapnia: raises velocities, lowers PI") : paco2 < 4.5 ? gr("moderate", "Hypocapnia: lowers velocities, raises PI") : gr("normal", "4.5–6.0 kPa"), note: paco2 > 6 || paco2 < 4.5 ? "Velocity changes roughly 3% per mmHg (20–30% per kPa); repeat at normocapnia or interpret with care." : undefined });
+  if (hb !== undefined) out.push({ label: "Haemoglobin", value: hb, unit: "g/L", dp: 0, grade: hb < 90 ? gr("moderate", "Anaemia: raises velocities (can mimic vasospasm)") : gr("normal", "≥ 90 g/L") });
+  if (temp !== undefined) out.push({ label: "Temperature", value: temp, unit: "°C", dp: 1, grade: temp >= 38.5 ? gr("mild", "Fever: raises flow and velocities") : temp < 35 ? gr("mild", "Hypothermia: lowers flow and velocities") : gr("normal", "35–38.4 °C") });
+  return out;
+}
+
 const LUS_ZONES = ["R anterior upper", "R anterior lower", "R lateral upper", "R lateral lower", "R posterior upper", "R posterior lower", "L anterior upper", "L anterior lower", "L lateral upper", "L lateral lower", "L posterior upper", "L posterior lower"];
 const LUS_OPTS = ["", "0", "1", "2", "3"];
 
@@ -84,8 +93,9 @@ const ADVANCED: Calc[] = [
       { label: "VExUS", value: r.grade, unit: "", dp: 0, grade: gr(r.grade === undefined ? "info" : lv[r.grade], r.text) },
     ]; } },
   { id: "tcd", group: "Brain and eye", title: "Transcranial Doppler indices", caveats: ["tcd"],
-    inputs: [{ k: "psv", label: "MCA PSV", unit: "cm/s" }, { k: "edv", label: "MCA EDV", unit: "cm/s" }, { k: "mfv", label: "MCA mean (if measured)", unit: "cm/s" }, { k: "ica", label: "Extracranial ICA mean", unit: "cm/s" }],
-    run: ({ psv, edv, mfv, ica }) => { const m = mfv ?? (psv && edv !== undefined ? (psv + 2 * edv) / 3 : undefined); const pi = m && psv && edv !== undefined ? (psv - edv) / m : undefined; const lr = m && ica ? m / ica : undefined;
+    inputs: [{ k: "side", label: "Side", unit: "", options: ["", "Left MCA", "Right MCA"] }, { k: "psv", label: "MCA PSV", unit: "cm/s" }, { k: "edv", label: "MCA EDV", unit: "cm/s" }, { k: "mfv", label: "MCA mean (if measured)", unit: "cm/s" }, { k: "ica", label: "Extracranial ICA mean", unit: "cm/s" },
+      { k: "paco2", label: "PaCO2", unit: "kPa" }, { k: "hb", label: "Haemoglobin", unit: "g/L" }, { k: "temp", label: "Temperature", unit: "°C" }, { k: "map", label: "MAP", unit: "mmHg" }],
+    run: ({ psv, edv, mfv, ica, paco2, hb, temp, map }) => { const m = mfv ?? (psv && edv !== undefined ? (psv + 2 * edv) / 3 : undefined); const pi = m && psv && edv !== undefined ? (psv - edv) / m : undefined; const lr = m && ica ? m / ica : undefined;
       const vs = m === undefined ? null : m > 200 && (lr === undefined || lr > 6) ? gr("severe", "Severe vasospasm range (> 200)") : m >= 120 ? (lr !== undefined && lr < 3 ? gr("mild", "High velocity, LR < 3: hyperaemia") : gr("moderate", "Vasospasm range (120–200)")) : gr("normal", "< 120 cm/s");
       return [
         { label: "MCA mean velocity", value: m, unit: "cm/s", dp: 0, grade: vs, note: mfv === undefined && m ? "Estimated as (PSV + 2 × EDV) / 3." : undefined },
@@ -93,6 +103,8 @@ const ADVANCED: Calc[] = [
         { label: "Resistive index", value: psv && edv !== undefined ? (psv - edv) / psv : undefined, unit: "", dp: 2 },
         { label: "Lindegaard ratio", value: lr, unit: "", dp: 1, grade: lr === undefined ? null : lr > 6 ? gr("severe", "> 6: severe vasospasm") : lr >= 3 ? gr("moderate", "3–6: vasospasm") : gr("normal", "< 3") },
         { label: "EDV", value: edv, unit: "cm/s", dp: 0, grade: edv === undefined ? null : edv < 20 ? gr("moderate", "< 20 cm/s: low diastolic flow") : null },
+        { label: "Estimated CPP (MAP × EDV/mean + 14)", value: map && edv !== undefined && m ? (map * edv) / m + 14 : undefined, unit: "mmHg", dp: 0, note: map && m ? "Non-invasive estimate (Czosnyka 1998): about ±10–15 mmHg; use for trends." : undefined },
+        ...tcdConditions(paco2, hb, temp),
       ]; } },
   { id: "onsd", group: "Brain and eye", title: "Optic nerve sheath diameter", caveats: ["onsd"],
     inputs: [{ k: "rt", label: "Right, transverse", unit: "mm" }, { k: "rs", label: "Right, sagittal", unit: "mm" }, { k: "lt", label: "Left, transverse", unit: "mm" }, { k: "ls", label: "Left, sagittal", unit: "mm" }, { k: "age", label: "Patient", unit: "", options: ["", "Adult", "Child > 1 year", "Infant < 1 year"] }],

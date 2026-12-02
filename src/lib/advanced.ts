@@ -229,6 +229,8 @@ export const EXTRA_CAVEATS: Record<string, Caveat> = {
       "MCA mean velocity: 120–200 cm/s with Lindegaard ratio 3–6 suggests vasospasm; > 200 cm/s with ratio > 6 suggests severe vasospasm. High velocity with ratio < 3 is hyperaemia.",
       "Pulsatility index (PSV − EDV)/MFV: normal about 0.6–1.1. A raised PI means raised resistance downstream (raised ICP, hypocapnia, distal stenosis) or a wide pulse pressure such as severe aortic regurgitation. In TBI, PI > 1.25 or EDV < 20 cm/s on admission identified high-risk patients (Bouzat 2011).",
       "A temporal window is absent in about 10–20% of adults, more often in older women.",
+      "Record PaCO2, haemoglobin, temperature and MAP with every study (the calculator has boxes for them); without them a velocity change can't be interpreted.",
+      "Estimated CPP = MAP × EDV / mean velocity + 14 (Czosnyka 1998) is a rough non-invasive estimate, about ±10–15 mmHg: use it for trends, not single decisions.",
       "Oscillating flow or small systolic spikes indicate cerebral circulatory arrest, but in the UK death is diagnosed clinically by neurological criteria; TCD is only an ancillary test.",
     ],
   },

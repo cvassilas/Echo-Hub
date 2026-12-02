@@ -56,6 +56,7 @@ export const REFERENCES: Record<string, Reference> = {
   klein2013: { cite: "Klein AL, et al. American Society of Echocardiography clinical recommendations for multimodality cardiovascular imaging of patients with pericardial disease. J Am Soc Echocardiogr 2013;26:965–1012.", url: pm("American Society of Echocardiography clinical recommendations for multimodality cardiovascular imaging of patients with pericardial disease") },
   welch2014: { cite: "Welch TD, et al. Echocardiographic diagnosis of constrictive pericarditis: Mayo Clinic criteria. Circ Cardiovasc Imaging 2014;7:526–34.", url: pm("Echocardiographic diagnosis of constrictive pericarditis: Mayo Clinic criteria") },
   phelan2012: { cite: "Phelan D, et al. Relative apical sparing of longitudinal strain using two-dimensional speckle-tracking echocardiography is both sensitive and specific for the diagnosis of cardiac amyloidosis. Heart 2012;98:1442–8.", url: pm("Relative apical sparing of longitudinal strain using two-dimensional speckle-tracking echocardiography is both sensitive and specific for the diagnosis of cardiac amyloidosis") },
+  czosnyka1998: { cite: "Czosnyka M, et al. Cerebral perfusion pressure in head-injured patients: a noninvasive assessment using transcranial Doppler ultrasonography. J Neurosurg 1998;88:802–8.", url: pm("Cerebral perfusion pressure in head-injured patients: a noninvasive assessment using transcranial Doppler ultrasonography") },
   aomrc2008: { cite: "Academy of Medical Royal Colleges. A code of practice for the diagnosis and confirmation of death. 2008.", url: "https://www.aomrc.org.uk/" },
 };
 
@@ -73,7 +74,7 @@ export const CAVEAT_REFS: Record<string, string[]> = {
   rvpa: ["humbert2022", "tello2019"], vac: ["chen2001", "guarracino2014"], vexus: ["beaubien2020"],
   fluid_resp: ["feissel2001", "barbier2004", "monnet2006"], dpdt: ["quinones2002", "rudski2010"], tei: ["tei1995", "rudski2010", "lang2015"], epss: ["massie1977"],
   lus: ["volpicelli2012", "lichtenstein2008"], lus_score: ["soummer2012", "volpicelli2012"], effusion_vol: ["balik2006"], diaphragm: ["dinino2014", "boussuges2009"],
-  tcd: ["aaslid1982", "lindegaard1989", "bouzat2011", "robba2019", "aomrc2008"], onsd: ["robba2018", "dubourg2011", "robba2019"],
+  tcd: ["aaslid1982", "lindegaard1989", "bouzat2011", "czosnyka1998", "robba2019", "aomrc2008"], onsd: ["robba2018", "dubourg2011", "robba2019"],
   pvr: ["abbas2003", "humbert2022"], bsa: ["mosteller1987", "lang2015"], bernoulli: ["quinones2002", "baumgartner2009"], qpqs: ["quinones2002"], svr: ["quinones2002"],
   rwma: ["lang2015"], visual_size: ["lang2015", "rudski2010", "bseMds2020"], other_findings: ["lang2015", "mitchell2019"], rv_wall: ["rudski2010", "lang2015"], pv_flow: ["nagueh2025"], pa_size: ["humbert2022"], rhythm: ["nagueh2025", "lang2015"],
   image_quality: ["bseMds2020", "mitchell2019"], reference_ranges: ["harkness2020", "lang2015"],
