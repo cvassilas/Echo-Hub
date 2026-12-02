@@ -59,7 +59,7 @@ export const SCAN_STEPS: ScanStep[] = [
   { key: "air_bronch", view: "Pericardium and pleura", when: (v) => !!v.consolidation && v.consolidation !== "None" },
 
   ...s("Suprasternal", ["ao_arch", "desc_ao"]),
-  ...s("Other", ["other_findings"]),
+  ...s("Other", ["other_findings", "summary_note"]),
 ];
 
 export const SCAN_VIEWS = Array.from(new Set(SCAN_STEPS.map((x) => x.view)));

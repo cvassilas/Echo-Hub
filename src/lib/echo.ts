@@ -56,7 +56,7 @@ export const FIELD_VIEW: Record<string, ViewId> = {
   indication: "context", sex: "context", age: "context", height: "context", weight: "context", hr: "context", rhythm: "context", quality: "context", ventilated: "context",
   lvidd: "plax", lvids: "plax", ivsd: "plax", lvpwd: "plax", lvot_d: "plax", ao_sinus: "plax", ao_asc: "plax", mv_morph: "plax", mr_vc: "plax", ar_vc: "plax",
   av_morph: "psax", septum: "psax", pv_at: "psax", pv_notch: "psax", pa_d: "psax", pr: "psax", mv_pht: "a4c",
-  lv_visual: "a4c", lv_size_vis: "a4c", rv_size_vis: "rvf", rv_func_vis: "rvf", la_size_vis: "a4c", ra_size_vis: "rvf", rwma: "a4c", rwma_seg: "a4c", ef: "a4c", edv: "a4c", esv: "a4c", edv_4c: "a4c", esv_4c: "a4c", edv_2c: "a4c", esv_2c: "a4c", other_findings: "other", mapse: "a4c", lv_gls: "a4c", e: "a4c", a: "a4c", dt: "a4c", ivrt: "a5c", e_sept: "a4c", e_lat: "a4c",
+  lv_visual: "a4c", lv_size_vis: "a4c", rv_size_vis: "rvf", rv_func_vis: "rvf", la_size_vis: "a4c", ra_size_vis: "rvf", rwma: "a4c", rwma_seg: "a4c", ef: "a4c", edv: "a4c", esv: "a4c", edv_4c: "a4c", esv_4c: "a4c", edv_2c: "a4c", esv_2c: "a4c", other_findings: "other", summary_note: "other", mapse: "a4c", lv_gls: "a4c", e: "a4c", a: "a4c", dt: "a4c", ivrt: "a5c", e_sept: "a4c", e_lat: "a4c",
   mv_meanpg: "a4c", mr: "a4c", mr_eroa: "a4c", la_vol: "a4c", lavi: "a4c", la_area: "a4c", la_rs: "a4c", pv_sd: "a4c", tr: "a4c", tr_vc: "a4c", trv: "a4c",
   rv_basal: "rvf", rv_mid: "rvf", rv_long: "rvf", rv_lv: "rvf", tapse: "rvf", rv_s: "rvf", rv_eda: "rvf", rv_esa: "rvf", rv_fws: "rvf", ra_area: "rvf",
   lvot_vti: "a5c", av_vmax: "a5c", av_meanpg: "a5c", av_vti: "a5c", ar: "a5c", ar_pht: "a5c",
@@ -246,6 +246,7 @@ export const FIELDS: FieldDef[] = [
   { key: "tamponade", label: "Tamponade features", section: "peri", kind: "select", options: ["", "None", "RA systolic collapse", "RV diastolic collapse", "Plethoric IVC + chamber collapse", "Exaggerated respiratory variation"], caveats: ["effusion"] },
 
   // Pleura and lungs
+  { key: "summary_note", label: "Conclusion comment (added to the summary)", section: "other", kind: "longtext", placeholder: "e.g. Findings in keeping with septic cardiomyopathy; repeat in 48 hours" },
   { key: "other_findings", label: "Other findings", section: "other", kind: "longtext", placeholder: "e.g. LV apical thrombus 1.5 × 1.0 cm, mobile; pacing wire in RV; mass on AV; vegetation", caveats: ["other_findings"] },
   { key: "pl_sep_r", label: "Right effusion: max separation", section: "pleura", kind: "num", unit: "mm", caveats: ["effusion_vol"] },
   { key: "pl_char_r", label: "Right effusion: appearance", section: "pleura", kind: "select", options: ["", ...PL_CHAR], caveats: ["lus"] },
@@ -940,8 +941,10 @@ export function buildReport(v: Values): Report {
   findings.push(...late);
   out.push("SUMMARY");
   const lines = conciseSummary([...findings, ...late]);
+  const note = (v.summary_note || "").trim();
   if (lines.length) lines.forEach((f, i) => out.push(`${i + 1}. ${f}`));
-  else out.push("No significant abnormality identified in the parameters recorded.");
+  else if (!note) out.push("No significant abnormality identified in the parameters recorded.");
+  if (note) out.push(`${lines.length ? `${lines.length + 1}. ` : ""}${/[.!?]$/.test(note) ? note : `${note}.`}`);
   if (v.quality === "Poor" || v.quality === "Very limited") out.push(`Limited by ${v.quality.toLowerCase()} image quality.`);
   return { text: out.join("\n").replace(/\n{3,}/g, "\n\n").trim(), findings };
 }

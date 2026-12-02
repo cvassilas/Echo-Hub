@@ -3,11 +3,12 @@ import { ChevronDown, ChevronRight, FileText, Copy, Share2, Save, FilePlus2, Fol
 import { toLogEntry, sendToClinicalLogs } from "../lib/clinicalLogs";
 import { RwmaChart } from "./RwmaChart";
 import { ScanMode } from "./ScanMode";
-import { ScanLine } from "lucide-react";
+import { ScanLine, Mic, Mail, CopyPlus } from "lucide-react";
+import { DictateButton, DictateMeasurementsSheet } from "./Voice";
 import { Share } from "@capacitor/share";
 import { Capacitor } from "@capacitor/core";
 import { FIELDS, SECTIONS, VIEW_SECTIONS, FIELD_VIEW, fieldInView, checkValues, type Check as ValueCheck, ViewId, SectionId, FieldDef, Derived, derive, gradeField, buildReport, phProbability, diastology, DERIVED_LABELS, DERIVED_GRADERS, fmt, num, vexusApplies, vexus, hvLevel, pvLevel, irvLevel, portalPF } from "../lib/echo";
-import { useData, updateSettings, setValue, setDraft, newDraft, saveDraftAsReport, openReport, deleteReport } from "../lib/store";
+import { useData, updateSettings, setValue, setDraft, newDraft, saveDraftAsReport, openReport, deleteReport, duplicateReport } from "../lib/store";
 import { card, inputCls, GradeBadge, Sheet, CaveatList, InfoButton, LEVEL_COLOR } from "./ui";
 import { saveFile } from "../lib/saveFile";
 
@@ -47,6 +48,7 @@ export const ReportScreen: React.FC = () => {
   const [tips, setTips] = useState<FieldDef | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [dictating, setDictating] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
   const [savedMsg, setSavedMsg] = useState(false);
   const filled = Object.values(v).filter((x) => String(x || "").trim()).length;
@@ -58,10 +60,17 @@ export const ReportScreen: React.FC = () => {
   return (
     <div className="space-y-3 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-4 lg:items-start">
     <div className="space-y-3">
-      <button type="button" onClick={() => setScanning(true)}
-        className="m3-press w-full min-h-[60px] rounded-2xl bg-[var(--c-teal)] text-[var(--c-on-primary)] text-[17px] font-bold flex items-center justify-center gap-2">
-        <ScanLine className="w-6 h-6" /> {Object.values(draft.values).some((x) => String(x || "").trim()) ? "Continue scan" : "Start scan"}
-      </button>
+      <div className="grid grid-cols-[1.6fr_1fr] gap-2">
+        <button type="button" onClick={() => setScanning(true)}
+          className="m3-press min-h-[60px] rounded-2xl bg-[var(--c-teal)] text-[var(--c-on-primary)] text-[17px] font-bold flex items-center justify-center gap-2">
+          <ScanLine className="w-6 h-6" /> {Object.values(draft.values).some((x) => String(x || "").trim()) ? "Continue scan" : "Start scan"}
+        </button>
+        <button type="button" onClick={() => setDictating(true)}
+          className="m3-press min-h-[60px] rounded-2xl bg-[var(--c-tonal)] text-[var(--c-on-tonal)] text-[14px] font-bold flex items-center justify-center gap-1.5 leading-tight px-2">
+          <Mic className="w-5 h-5 shrink-0" /> Dictate measurements
+        </button>
+      </div>
+      {dictating && <DictateMeasurementsSheet values={draft.values} onClose={() => setDictating(false)} />}
       {scanning && <ScanMode values={v} onClose={() => setScanning(false)} onFinish={() => { setScanning(false); setShowReport(true); }} />}
       <div className={`${card} p-3 space-y-2`}>
         <div className="flex gap-2">
@@ -208,6 +217,7 @@ export const ReportScreen: React.FC = () => {
                 <span className="block text-sm font-bold text-[var(--c-text)] truncate">{r.label}</span>
                 <span className="block text-[10.5px] text-[var(--c-muted)]">{new Date(r.updated).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
               </button>
+              <button type="button" aria-label={`Copy ${r.label} as a new study`} title="Copy as new study (repeat scan)" onClick={() => { duplicateReport(r.id); setShowSaved(false); }} className="p-2 text-[var(--c-teal)]"><CopyPlus className="w-4 h-4" /></button>
               <button type="button" aria-label={`Delete ${r.label}`} onClick={() => confirm(`Delete "${r.label}"?`) && deleteReport(r.id)} className="p-2 text-[var(--c-muted)]"><Trash2 className="w-4 h-4" /></button>
             </div>
           ))}
@@ -276,7 +286,10 @@ const FieldRow: React.FC<{ f: FieldDef; value: string; grade: ReturnType<typeof 
     <div>
       <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[24px]">
         <label className="text-[13.5px] font-semibold text-[var(--c-text2)] leading-tight">{f.label}{f.unit ? <span className="font-normal text-[var(--c-muted)]"> ({f.unit})</span> : null}</label>
-        {f.caveats?.length ? <InfoButton label={f.label} onClick={onTips} /> : null}
+        <span className="flex items-center gap-1.5">
+          {(f.kind === "longtext" || f.kind === "text") && f.section !== "context" ? <DictateButton fieldKey={f.key} value={value} /> : null}
+          {f.caveats?.length ? <InfoButton label={f.label} onClick={onTips} /> : null}
+        </span>
       </div>
       {f.kind === "segments" ? (
         <RwmaChart value={value} onChange={(x) => setValue(f.key, x)} />
@@ -333,7 +346,7 @@ const ChecksPanel: React.FC<{ checks: ValueCheck[] }> = ({ checks }) => !checks.
 
 /** For "Mark rest normal": the normal answer for a select field, if it has one. */
 const NORMAL_RE = /^(Normal|None|No\b|No reversal|Present bilaterally|Not seen|Trileaflet, thin)/;
-const normalOption = (f: FieldDef) => (f.kind === "select" && f.section !== "context" ? (f.options || []).find((o) => NORMAL_RE.test(o)) : undefined);
+export const normalOption = (f: FieldDef) => (f.kind === "select" && f.section !== "context" ? (f.options || []).find((o) => NORMAL_RE.test(o)) : undefined);
 
 const ReportView: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { draft, settings } = useData();
@@ -356,6 +369,13 @@ const ReportView: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       else if (navigator.share) await navigator.share({ title: "Echo report", text });
       else await copy();
     } catch { /* cancelled */ }
+  };
+
+  const [askEmail, setAskEmail] = useState(false);
+  const [emailDraft, setEmailDraft] = useState(settings.email || "");
+  const sendEmail = (addr: string) => {
+    const subject = `Echo report${draft.label ? ` – ${draft.label}` : ""} ${new Date().toLocaleDateString("en-GB")}`;
+    window.location.href = `mailto:${encodeURIComponent(addr)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   };
   const pdf = async () => {
     const { jsPDF } = await import("jspdf");
@@ -386,6 +406,15 @@ const ReportView: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <button type="button" onClick={share} className="py-2.5 rounded-full border border-[var(--c-border2)] text-[var(--c-teal)] m3-press text-xs font-bold flex items-center justify-center gap-1.5"><Share2 className="w-4 h-4" /> Share</button>
         <button type="button" onClick={() => pdf().catch((e) => alert(e?.message || "Couldn't make the PDF"))} className="py-2.5 rounded-full bg-[var(--c-teal)] text-[var(--c-on-primary)] m3-press text-xs font-bold flex items-center justify-center gap-1.5"><FileDown className="w-4 h-4" /> PDF</button>
       </div>
+      <button type="button" onClick={() => (settings.email ? sendEmail(settings.email) : setAskEmail(true))} className="w-full py-2.5 rounded-full border border-[var(--c-border2)] text-[var(--c-teal)] m3-press text-xs font-bold flex items-center justify-center gap-1.5">
+        <Mail className="w-4 h-4" /> Email to me{settings.email ? ` (${settings.email})` : ""}
+      </button>
+      {askEmail && (
+        <div className="flex gap-2">
+          <input aria-label="Your NHSmail address" type="email" inputMode="email" value={emailDraft} onChange={(e) => setEmailDraft(e.target.value)} placeholder="you@nhs.net" className={`${inputCls} flex-1`} />
+          <button type="button" disabled={!/@/.test(emailDraft)} onClick={() => { updateSettings({ email: emailDraft.trim() }); setAskEmail(false); sendEmail(emailDraft.trim()); }} className="px-4 rounded-full bg-[var(--c-teal)] text-[var(--c-on-primary)] text-xs font-bold disabled:opacity-40">Save and send</button>
+        </div>
+      )}
       {Capacitor.isNativePlatform() && <button type="button" onClick={toLog} className="w-full py-2.5 rounded-full bg-[var(--c-tonal)] text-[var(--c-on-tonal)] m3-press text-xs font-bold flex items-center justify-center gap-1.5"><BookPlus className="w-4 h-4" /> Add to Clinical Logs</button>}
       {logMsg && <p className="text-[11px] text-red-400">{logMsg}</p>}
       <p className="text-[10.5px] text-[var(--c-muted)]">You can edit the text before copying. Add patient identifiers only in the clinical record, not here.</p>

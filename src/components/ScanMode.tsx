@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { X, ChevronLeft, ChevronRight, SkipForward, ListChecks, FileText } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, SkipForward, ListChecks, FileText, Mic, MicOff, CheckCheck } from "lucide-react";
+import { useDictation } from "../lib/useDictation";
+import { parseMeasurements, spokenNumber, matchOption, voiceCommand } from "../lib/voice";
 import { FIELD, derive, gradeField, checkValues, num, Values } from "../lib/echo";
 import { SCAN_STEPS, SCAN_VIEWS, stepVisible } from "../lib/scan";
 import { setValue } from "../lib/store";
 import { useBackHandler } from "../lib/nav";
 import { RwmaChart } from "./RwmaChart";
 import { GradeBadge, InfoButton, Sheet, CaveatList, inputCls } from "./ui";
-import { unitHint } from "./ReportScreen";
+import { unitHint, normalOption } from "./ReportScreen";
 
 const POS_KEY = "echo_scan_pos";
 const loadPos = () => { try { const n = Number(localStorage.getItem(POS_KEY)); return Number.isFinite(n) && n >= 0 && n < SCAN_STEPS.length ? n : 0; } catch { return 0; } };
@@ -46,8 +48,8 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
   useBackHandler(true, () => (idx > 0 ? go(-1) : onClose()));
 
   /** Save the typed value (numbers / text) and move on. */
-  const commit = () => {
-    const raw = draft.trim();
+  const commit = (override?: string) => {
+    const raw = (override ?? draft).trim();
     if (f.kind === "num" || f.kind === "text" || f.kind === "longtext") {
       if (step.max && raw) {
         const n = Number(raw.replace(",", ".")), old = num(v, step.key);
@@ -57,6 +59,37 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
     }
     go(1);
   };
+  /** Fill the rest of this view's unanswered choices with their normal answer and move to the next view. */
+  const restNormal = () => {
+    const rest = visible.filter((x) => x.st.view === step.view && x.i >= cur.i);
+    rest.forEach(({ st }) => { const fd = FIELD[st.key]; const n = fd && normalOption(fd); if (n && !(v[st.key] || "").trim()) setValue(st.key, n); if (fd?.kind === "segments" && !(v[st.key] || "").trim()) setValue(st.key, "N".repeat(17)); });
+    const nextView = visible.find((x) => x.i > cur.i && x.st.view !== step.view);
+    if (nextView) setPos(nextView.i); else onFinish();
+  };
+
+  // Voice: numbers fill this box and move on; "mild"/"normal" etc. answer choices; "skip", "back", "next", "rest normal", "stop".
+  const voice = useDictation((phrase) => {
+    const cmd = voiceCommand(phrase);
+    if (cmd === "stop") { voice.stop(); return; }
+    if (cmd === "next") { commit(); return; }
+    if (cmd === "skip") { go(1); return; }
+    if (cmd === "back") { go(-1); return; }
+    if (cmd === "normal") { restNormal(); return; }
+    const named = parseMeasurements(phrase);
+    const others = named.filter((m) => m.key !== step.key);
+    others.forEach((m) => setValue(m.key, m.value));
+    if (others.length) setNote(`Saved ${others.map((m) => `${FIELD[m.key].label.replace(/ \(.*\)$/, "")} ${m.value}`).join(", ")}`);
+    if (f.kind === "num") {
+      const mine = named.find((m) => m.key === step.key)?.value ?? (others.length ? null : spokenNumber(phrase));
+      if (mine) { setDraftVal(mine); commit(mine); }
+    } else if (f.kind === "select") {
+      const o = matchOption(f, phrase) ?? (/\bnormal\b/i.test(phrase) ? normalOption(f) ?? null : null);
+      if (o) pick(o);
+    } else if (f.kind === "text" || f.kind === "longtext") {
+      setDraftVal((d0) => [d0.trim(), phrase].filter(Boolean).join(d0.trim() && !/[.!?]$/.test(d0.trim()) ? ". " : " "));
+    }
+  });
+
   const pick = (o: string) => { setValue(step.key, o === current ? "" : o); if (o !== current) setTimeout(() => go(1), 180); };
 
   const valForGrade = f.kind === "num" && draft.trim() ? { ...v, [step.key]: draft.trim() } : v;
@@ -75,8 +108,14 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
             <span className="block text-[18px] font-bold text-[var(--c-teal)] leading-tight">{step.view}</span>
             <span className="block text-[12px] text-[var(--c-muted)]">{viewSteps.indexOf(cur) + 1} of {viewSteps.length} in view · {idx + 1}/{visible.length} overall</span>
           </button>
-          <button type="button" onClick={() => setJump(true)} aria-label="Jump to a view" className="m3-press w-10 h-10 rounded-full flex items-center justify-center text-[var(--c-text2)]"><ListChecks className="w-6 h-6" /></button>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={voice.toggle} aria-label={voice.listening ? "Stop voice input" : "Start voice input"} aria-pressed={voice.listening}
+              className={`m3-press w-11 h-11 rounded-full flex items-center justify-center ${voice.listening ? "bg-[#E05A4F] text-white animate-pulse" : "text-[var(--c-text2)] border border-[var(--c-border2)]"}`}>{voice.listening ? <Mic className="w-6 h-6" /> : <MicOff className="w-5 h-5" />}</button>
+            <button type="button" onClick={() => setJump(true)} aria-label="Jump to a view" className="m3-press w-10 h-10 rounded-full flex items-center justify-center text-[var(--c-text2)]"><ListChecks className="w-6 h-6" /></button>
+          </div>
         </div>
+        {voice.listening && <p className="text-[12.5px] text-[var(--c-text2)] truncate">🎙 {voice.transcript.slice(-80) || "Listening… say a value, an answer, or skip / back / rest normal"}</p>}
+        {voice.error && <p className="text-[12.5px] text-[#E05A4F]">{voice.error}</p>}
         <div className="h-1.5 rounded-full bg-[var(--c-surface2)] overflow-hidden"><div className="h-full bg-[var(--c-teal)] transition-all" style={{ width: `${((idx + 1) / visible.length) * 100}%` }} /></div>
       </div>
 
@@ -117,6 +156,9 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
         {hint && <button type="button" onClick={() => setDraftVal(hint.to)} className="text-[14px] font-bold text-[var(--c-teal)] underline underline-offset-2">{hint.why}</button>}
         {note && <p className="text-[14px] font-bold text-[var(--c-teal)]">{note}</p>}
         {grade && <GradeBadge g={grade} />}
+        {visible.some((x) => x.st.view === step.view && x.i >= cur.i && (normalOption(FIELD[x.st.key]) || FIELD[x.st.key].kind === "segments") && !(v[x.st.key] || "").trim()) && (
+          <button type="button" onClick={restNormal} className="m3-press w-full min-h-[48px] rounded-full border border-[var(--c-border2)] text-[15px] font-bold text-[var(--c-teal)] flex items-center justify-center gap-1.5"><CheckCheck className="w-5 h-5" /> Rest of {step.view} normal</button>
+        )}
         {checks.map((c, i) => <p key={i} className="text-[13px] leading-snug rounded-xl p-2.5 bg-[color-mix(in_srgb,#F2B33D_14%,transparent)] text-[var(--c-text)]">{c.text}</p>)}
       </div>
 
@@ -128,7 +170,7 @@ export const ScanMode: React.FC<{ values: Values; onClose: () => void; onFinish:
           {idx === visible.length - 1 ? (
             <button type="button" onClick={() => { commit(); onFinish(); }} className="m3-press min-h-[54px] rounded-full bg-[var(--c-teal)] text-[var(--c-on-primary)] text-[16px] font-bold flex items-center justify-center gap-1.5"><FileText className="w-5 h-5" /> Finish</button>
           ) : (
-            <button type="button" onClick={commit} className="m3-press min-h-[54px] rounded-full bg-[var(--c-teal)] text-[var(--c-on-primary)] text-[16px] font-bold flex items-center justify-center gap-1.5">Next <ChevronRight className="w-5 h-5" /></button>
+            <button type="button" onClick={() => commit()} className="m3-press min-h-[54px] rounded-full bg-[var(--c-teal)] text-[var(--c-on-primary)] text-[16px] font-bold flex items-center justify-center gap-1.5">Next <ChevronRight className="w-5 h-5" /></button>
           )}
         </div>
       </div>

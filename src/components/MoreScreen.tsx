@@ -112,6 +112,10 @@ export const MoreScreen: React.FC = () => {
           </div>
         ))}
         <p className="text-[11px] text-[var(--c-muted)]">Diastolic function always uses ASE/EACVI 2025; strain cut-offs follow EACVI/ASE consensus.</p>
+        <div className="space-y-1.5">
+          <p className="text-[12px] font-semibold text-[var(--c-text2)]">"Email to me" address (NHSmail)</p>
+          <input aria-label="Email address for reports" type="email" inputMode="email" value={settings.email || ""} onChange={(e) => updateSettings({ email: e.target.value.trim() })} placeholder="you@nhs.net" className={inputCls} />
+        </div>
       </div>
       {Capacitor.isNativePlatform() && (
         <div className={`${card} p-4 space-y-2`}>

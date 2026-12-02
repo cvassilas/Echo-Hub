@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Values } from "./echo";
 
 export interface LinkedApp { packageName: string; label: string }
-export interface Settings { theme: "dark" | "light"; apps: LinkedApp[]; standard: "BSE" | "ASE"; order: "structure" | "view" }
+export interface Settings { theme: "dark" | "light"; apps: LinkedApp[]; standard: "BSE" | "ASE"; order: "structure" | "view"; email?: string }
 export interface SavedReport { id: string; label: string; created: number; updated: number; values: Values; text?: string }
 
 const KEY = "echo_hub_v1";
@@ -47,4 +47,5 @@ export function saveDraftAsReport(): SavedReport {
   return rep;
 }
 export const openReport = (id: string) => { const d = getData(); const r = d.reports.find((x) => x.id === id); if (r) save({ ...d, draft: { id: r.id, label: r.label, values: { ...r.values }, text: r.text } }); };
+export const duplicateReport = (id: string) => { const d = getData(); const r = d.reports.find((x) => x.id === id); if (!r) return; try { localStorage.removeItem("echo_scan_pos"); } catch { /* */ } save({ ...d, draft: { label: `${r.label} (repeat)`, values: { ...r.values }, text: undefined } }); };
 export const deleteReport = (id: string) => { const d = getData(); save({ ...d, reports: d.reports.filter((r) => r.id !== id), draft: d.draft.id === id ? { label: "", values: {} } : d.draft }); };
