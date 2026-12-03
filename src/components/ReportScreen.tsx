@@ -3,7 +3,8 @@ import { ChevronDown, ChevronRight, FileText, Copy, Share2, Save, FilePlus2, Fol
 import { toLogEntry, sendToClinicalLogs } from "../lib/clinicalLogs";
 import { RwmaChart } from "./RwmaChart";
 import { ScanMode } from "./ScanMode";
-import { ScanLine, Mic, Mail, CopyPlus } from "lucide-react";
+import { ScanLine, Mic, Mail, CopyPlus, MonitorUp, Loader2 } from "lucide-react";
+import { sendToPc, prettyCode, RECEIVE_URL } from "../lib/transfer";
 import { DictateButton, DictateMeasurementsSheet } from "./Voice";
 import { Share } from "@capacitor/share";
 import { Capacitor } from "@capacitor/core";
@@ -371,6 +372,11 @@ const ReportView: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     } catch { /* cancelled */ }
   };
 
+  const [pc, setPc] = useState<{ busy?: boolean; code?: string; err?: string } | null>(null);
+  const toPc = async () => {
+    setPc({ busy: true });
+    try { setPc({ code: await sendToPc(text, draft.label) }); setTimeout(() => document.getElementById("pc-code")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); } catch (e: any) { setPc({ err: e?.message || "Couldn't send it." }); }
+  };
   const [askEmail, setAskEmail] = useState(false);
   const [emailDraft, setEmailDraft] = useState(settings.email || "");
   const sendEmail = (addr: string) => {
@@ -406,6 +412,19 @@ const ReportView: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <button type="button" onClick={share} className="py-2.5 rounded-full border border-[var(--c-border2)] text-[var(--c-teal)] m3-press text-xs font-bold flex items-center justify-center gap-1.5"><Share2 className="w-4 h-4" /> Share</button>
         <button type="button" onClick={() => pdf().catch((e) => alert(e?.message || "Couldn't make the PDF"))} className="py-2.5 rounded-full bg-[var(--c-teal)] text-[var(--c-on-primary)] m3-press text-xs font-bold flex items-center justify-center gap-1.5"><FileDown className="w-4 h-4" /> PDF</button>
       </div>
+      <button type="button" onClick={toPc} disabled={pc?.busy} className="w-full py-3 rounded-full bg-[var(--c-tonal)] text-[var(--c-on-tonal)] m3-press text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-60">
+        {pc?.busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <MonitorUp className="w-4 h-4" />} Send to PC (encrypted code)
+      </button>
+      {pc?.code && (
+        <div id="pc-code" className="rounded-2xl bg-[var(--c-surface2)] p-4 text-center space-y-1.5">
+          <p className="text-[12px] text-[var(--c-text2)]">On the PC go to</p>
+          <p className="text-[15px] font-bold text-[var(--c-teal)] break-all select-all">{RECEIVE_URL.replace(/^https:\/\//, "")}</p>
+          <p className="text-[12px] text-[var(--c-text2)]">and type</p>
+          <p className="text-[34px] font-bold tracking-[0.12em] font-mono text-[var(--c-text)]">{prettyCode(pc.code)}</p>
+          <p className="text-[11px] text-[var(--c-muted)]">Encrypted on this phone; the relay only holds scrambled text, kept about 12 hours. Edited the report? Send again for a new code.</p>
+        </div>
+      )}
+      {pc?.err && <p className="text-[12px] text-red-400">{pc.err}</p>}
       <button type="button" onClick={() => (settings.email ? sendEmail(settings.email) : setAskEmail(true))} className="w-full py-2.5 rounded-full border border-[var(--c-border2)] text-[var(--c-teal)] m3-press text-xs font-bold flex items-center justify-center gap-1.5">
         <Mail className="w-4 h-4" /> Email to me{settings.email ? ` (${settings.email})` : ""}
       </button>

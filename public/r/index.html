@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Echo Hub – Receive report</title>
+<style>
+  :root { --bg:#0f1417; --surface:#1a2226; --surface2:#232d32; --text:#e6eef0; --muted:#94a3a8; --teal:#7fd3dc; --on:#003a40; --border:#33424a; --err:#ff8a80; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f5f8f9; --surface:#fff; --surface2:#eef3f4; --text:#132024; --muted:#5b6b70; --teal:#006875; --on:#fff; --border:#cfdadd; --err:#b3261e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p.sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  form { display:flex; gap:10px; flex-wrap:wrap; }
+  input { flex:1 1 220px; font: 700 26px/1 ui-monospace, Consolas, monospace; letter-spacing: 3px; text-transform: uppercase; text-align:center; padding: 14px; border-radius: 14px; border: 2px solid var(--border); background: var(--surface2); color: var(--text); outline: none; }
+  input:focus { border-color: var(--teal); }
+  button { font: 700 16px system-ui, sans-serif; border: 0; border-radius: 999px; padding: 14px 24px; background: var(--teal); color: var(--on); cursor: pointer; }
+  button.ghost { background: transparent; color: var(--teal); border: 2px solid var(--border); }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { min-height: 22px; margin: 14px 0; font-size: 14px; color: var(--muted); } #status.err { color: var(--err); }
+  #out { display:none; } textarea { width:100%; min-height: 420px; background: var(--surface); color: var(--text); border:1px solid var(--border); border-radius: 14px; padding: 14px; font: 13.5px/1.5 ui-monospace, Consolas, monospace; }
+  .row { display:flex; gap:10px; margin: 10px 0; flex-wrap:wrap; align-items:center; }
+  small { color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Receive an echo report</h1>
+  <p class="sub">On the phone: Echo Hub → Report → <b>Send to PC</b>. Type the code it shows.</p>
+  <form id="f" autocomplete="off">
+    <input id="code" aria-label="Code from the phone" placeholder="ABC-DEF-GHJK" maxlength="14" autofocus spellcheck="false">
+    <button id="go" type="submit">Get report</button>
+  </form>
+  <div id="status" role="status"></div>
+  <section id="out">
+    <div class="row"><button id="copy" type="button">Copy to clipboard</button><button id="clear" type="button" class="ghost">Clear</button><small id="meta"></small></div>
+    <textarea id="text" aria-label="Report text"></textarea>
+  </section>
+  <p><small>Decrypted in this browser only. The relay (ntfy.sh) stores only scrambled text for about 12 hours, and can't read it without the code. Nothing is saved on this computer. Press Clear when you've pasted it.</small></p>
+</main>
+<script>
+(() => {
+  const RELAY = "https://ntfy.sh", ALPHA = "23456789ABCDEFGHJKMNPQRSTUVWXYZ", SALT = "echohub-transfer-v1";
+  const $ = (id) => document.getElementById(id);
+  const norm = (c) => c.toUpperCase().replace(/[^A-Z0-9]/g, "").split("").filter((ch) => ALPHA.includes(ch)).join("");
+  const status = (t, err) => { $("status").textContent = t; $("status").className = err ? "err" : ""; };
+  const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+
+  async function derive(code) {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(SALT), iterations: 100000 }, base, 384));
+    const key = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["decrypt"]);
+    const topic = "eh_" + Array.from(bits.slice(32, 48), (b) => b.toString(16).padStart(2, "0")).join("");
+    return { key, topic };
+  }
+  async function fetchBody(topic) {
+    const r = await fetch(`${RELAY}/${topic}/json?poll=1&since=all`, { cache: "no-store" });
+    if (!r.ok) throw new Error(`relay ${r.status}`);
+    const msgs = (await r.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.event === "message");
+    const m = msgs[msgs.length - 1];
+    if (!m) return null;
+    if (m.attachment && m.attachment.url) return (await (await fetch(m.attachment.url)).text()).trim();
+    return (m.message || "").trim();
+  }
+  async function open(body, key) {
+    const mm = body.match(/^EH1([zn])\.(.+)$/);
+    if (!mm) throw new Error("format");
+    const raw = unb64u(mm[2]);
+    let data = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12)));
+    if (mm[1] === "z") data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    return JSON.parse(new TextDecoder().decode(data));
+  }
+  $("code").addEventListener("input", (e) => { const c = norm(e.target.value).slice(0, 10); e.target.value = [c.slice(0, 3), c.slice(3, 6), c.slice(6)].filter(Boolean).join("-"); });
+  $("f").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = norm($("code").value);
+    if (code.length !== 10) { status("The code is 10 characters, e.g. ABC-DEF-GHJK.", true); return; }
+    $("go").disabled = true; status("Fetching…");
+    try {
+      const { key, topic } = await derive(code);
+      let body = null;
+      for (let i = 0; i < 6 && !body; i++) { body = await fetchBody(topic); if (!body) { status("Waiting for the phone…"); await new Promise((r) => setTimeout(r, 2500)); } }
+      if (!body) { status("Nothing found for that code. Check it, or send again (codes last about 12 hours).", true); return; }
+      let p;
+      try { p = await open(body, key); } catch { status("That code doesn't match. Check for a mistyped character.", true); return; }
+      $("text").value = p.text; $("out").style.display = "block";
+      $("meta").textContent = `Sent ${new Date(p.at).toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}${p.label ? ` · ${p.label}` : ""}`;
+      try { await navigator.clipboard.writeText(p.text); status("Copied to the clipboard. Paste it into the notes."); } catch { status("Ready. Press Copy, then paste into the notes."); }
+    } catch (err) {
+      status("Couldn't reach the relay (ntfy.sh). This network may block it. Use Email to me instead.", true);
+    } finally { $("go").disabled = false; }
+  });
+  $("copy").addEventListener("click", async () => { $("text").select(); try { await navigator.clipboard.writeText($("text").value); } catch { document.execCommand("copy"); } status("Copied."); });
+  $("clear").addEventListener("click", () => { $("text").value = ""; $("out").style.display = "none"; $("code").value = ""; status(""); $("code").focus(); });
+})();
+</script>
+</body>
+</html>
