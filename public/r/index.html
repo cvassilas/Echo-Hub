@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Echo Hub – Receive report</title>
+<title>Receive from phone</title>
 <style>
   :root { --bg:#0f1417; --surface:#1a2226; --surface2:#232d32; --text:#e6eef0; --muted:#94a3a8; --teal:#7fd3dc; --on:#003a40; --border:#33424a; --err:#ff8a80; }
   @media (prefers-color-scheme: light) { :root { --bg:#f5f8f9; --surface:#fff; --surface2:#eef3f4; --text:#132024; --muted:#5b6b70; --teal:#006875; --on:#fff; --border:#cfdadd; --err:#b3261e; } }
@@ -27,8 +27,8 @@
 </head>
 <body>
 <main>
-  <h1>Receive an echo report</h1>
-  <p class="sub">On the phone: Echo Hub → Report → <b>Send to PC</b>. Type the code it shows.</p>
+  <h1>Receive from your phone</h1>
+  <p class="sub">On the phone tap <b>Send to PC</b> (Echo Hub report, or ICU Emergencies log / checklist), then type the code it shows.</p>
   <form id="f" autocomplete="off">
     <input id="code" aria-label="Code from the phone" placeholder="ABC-DEF-GHJK" maxlength="14" autofocus spellcheck="false">
     <button id="go" type="submit">Get report</button>
@@ -36,7 +36,7 @@
   <div id="status" role="status"></div>
   <section id="out">
     <div class="row"><button id="copy" type="button">Copy to clipboard</button><button id="clear" type="button" class="ghost">Clear</button><small id="meta"></small></div>
-    <textarea id="text" aria-label="Report text"></textarea>
+    <textarea id="text" aria-label="Received text"></textarea>
   </section>
   <p><small>Decrypted in this browser only. The relay (ntfy.sh) stores only scrambled text for about 12 hours, and can't read it without the code. Nothing is saved on this computer. Press Clear when you've pasted it.</small></p>
 </main>
