@@ -123,13 +123,13 @@ export function vexus(ivcCm: number | undefined, hv?: VexusLevel, pv?: VexusLeve
 export const FIELDS: FieldDef[] = [
   // Context (no patient identifiers)
   { key: "indication", label: "Indication", section: "context", kind: "text", placeholder: "e.g. shock, ?LV function" },
-  { key: "sex", label: "Sex", section: "context", kind: "select", options: ["", "M", "F"] },
-  { key: "age", label: "Age", section: "context", kind: "num", unit: "years" },
-  { key: "height", label: "Height", section: "context", kind: "num", unit: "cm" },
-  { key: "weight", label: "Weight", section: "context", kind: "num", unit: "kg" },
-  { key: "hr", label: "Heart rate", section: "context", kind: "num", unit: "bpm" },
-  { key: "rhythm", label: "Rhythm", section: "context", kind: "select", options: ["", "Sinus rhythm", "Atrial fibrillation", "Paced", "Other"] },
-  { key: "quality", label: "Image quality", section: "context", kind: "select", options: ["", "Good", "Adequate", "Poor", "Very limited"] },
+  { key: "sex", label: "Sex", section: "context", kind: "select", options: ["", "M", "F"], caveats: ["reference_ranges"] },
+  { key: "age", label: "Age", section: "context", kind: "num", unit: "years", caveats: ["reference_ranges"] },
+  { key: "height", label: "Height", section: "context", kind: "num", unit: "cm", caveats: ["bsa"] },
+  { key: "weight", label: "Weight", section: "context", kind: "num", unit: "kg", caveats: ["bsa"] },
+  { key: "hr", label: "Heart rate", section: "context", kind: "num", unit: "bpm", caveats: ["rhythm"] },
+  { key: "rhythm", label: "Rhythm", section: "context", kind: "select", options: ["", "Sinus rhythm", "Atrial fibrillation", "Paced", "Other"], caveats: ["rhythm"] },
+  { key: "quality", label: "Image quality", section: "context", kind: "select", options: ["", "Good", "Adequate", "Poor", "Very limited"], caveats: ["image_quality"] },
   { key: "ventilated", label: "Ventilation", section: "context", kind: "select", options: ["", "Spontaneous", "Mechanically ventilated"], caveats: ["ivc_vent"] },
 
   // LV
@@ -149,7 +149,7 @@ export const FIELDS: FieldDef[] = [
   { key: "mapse", label: "MAPSE (lateral)", section: "lv", kind: "num", unit: "mm", caveats: ["mapse"], advanced: true },
   { key: "lv_gls", label: "LV global longitudinal strain", section: "lv", kind: "num", unit: "%", caveats: ["strain"], placeholder: "e.g. -19" },
   { key: "rwma_seg", label: "Regional wall motion (17 segments)", section: "lv", kind: "segments", caveats: ["rwma"] },
-  { key: "rwma", label: "Wall motion comment", section: "lv", kind: "text", placeholder: "e.g. tethered inferior wall, LBBB septal motion", advanced: true },
+  { key: "rwma", label: "Wall motion comment", section: "lv", kind: "text", placeholder: "e.g. tethered inferior wall, LBBB septal motion", caveats: ["rwma"], advanced: true },
   { key: "lv_basal", label: "LV basal diameter (A4C)", section: "lv", kind: "num", unit: "cm", caveats: ["linear_lv"], advanced: true },
   { key: "lvot_d", label: "LVOT diameter", section: "lv", kind: "num", unit: "cm", caveats: ["lvot_d"] },
   { key: "lvot_vti", label: "LVOT VTI", section: "lv", kind: "num", unit: "cm", caveats: ["lvot_vti"] },
@@ -166,7 +166,7 @@ export const FIELDS: FieldDef[] = [
   { key: "rv_eda", label: "RV end-diastolic area", section: "rv", kind: "num", unit: "cm²", caveats: ["fac"], advanced: true },
   { key: "rv_esa", label: "RV end-systolic area", section: "rv", kind: "num", unit: "cm²", caveats: ["fac"], advanced: true },
   { key: "rv_fws", label: "RV free wall strain", section: "rv", kind: "num", unit: "%", caveats: ["strain"], placeholder: "e.g. -24", advanced: true },
-  { key: "rv_wall", label: "RV free wall thickness", section: "rv", kind: "num", unit: "mm", advanced: true },
+  { key: "rv_wall", label: "RV free wall thickness", section: "rv", kind: "num", unit: "mm", caveats: ["rv_wall"], advanced: true },
   { key: "septum", label: "Interventricular septum", section: "rv", kind: "select", options: ["", "Normal", "Flattened in diastole (volume load)", "Flattened in systole (pressure load)", "Flattened throughout"], caveats: ["septum"] },
 
   // Atria
@@ -178,7 +178,7 @@ export const FIELDS: FieldDef[] = [
   { key: "la_vol", label: "LA volume (biplane)", section: "atria", kind: "num", unit: "ml", caveats: ["la_vol"] },
   { key: "lavi", label: "LA volume index (if measured directly)", section: "atria", kind: "num", unit: "ml/m²", caveats: ["la_vol"], advanced: true },
   { key: "la_rs", label: "LA reservoir strain (LARS)", section: "atria", kind: "num", unit: "%", caveats: ["strain"], advanced: true },
-  { key: "la_area", label: "LA area (A4C)", section: "atria", kind: "num", unit: "cm²", advanced: true },
+  { key: "la_area", label: "LA area (A4C)", section: "atria", kind: "num", unit: "cm²", caveats: ["la_vol"], advanced: true },
   { key: "ra_area", label: "RA area (A4C)", section: "atria", kind: "num", unit: "cm²", caveats: ["ra_area"] },
 
   // Aorta
@@ -188,7 +188,7 @@ export const FIELDS: FieldDef[] = [
   { key: "ao_asc", label: "Proximal ascending aorta", section: "aorta", kind: "num", unit: "cm", caveats: ["aorta"] },
 
   // Aortic valve
-  { key: "av_morph", label: "AV morphology", section: "av", kind: "select", options: ["", "Trileaflet, thin", "Trileaflet, sclerotic", "Calcified, restricted", "Bicuspid", "Prosthetic"] },
+  { key: "av_morph", label: "AV morphology", section: "av", kind: "select", options: ["", "Trileaflet, thin", "Trileaflet, sclerotic", "Calcified, restricted", "Bicuspid", "Prosthetic"], caveats: ["as_grade"] },
   { key: "av_vmax", label: "AV peak velocity", section: "av", kind: "num", unit: "m/s", caveats: ["as_grade"] },
   { key: "av_meanpg", label: "AV mean gradient", section: "av", kind: "num", unit: "mmHg", caveats: ["as_grade"] },
   { key: "av_vti", label: "AV VTI", section: "av", kind: "num", unit: "cm", caveats: ["as_grade", "lvot_d"] },
@@ -210,9 +210,9 @@ export const FIELDS: FieldDef[] = [
   { key: "mv_pht", label: "MV pressure half-time", section: "mv", kind: "num", unit: "ms", caveats: ["ms_grade"], advanced: true },
   { key: "e", label: "Mitral E velocity", section: "mv", kind: "num", unit: "cm/s", caveats: ["diast_invalid", "mitral_inflow"] },
   { key: "a", label: "Mitral A velocity", section: "mv", kind: "num", unit: "cm/s", caveats: ["diast_invalid", "mitral_inflow"] },
-  { key: "dt", label: "E deceleration time", section: "mv", kind: "num", unit: "ms", advanced: true },
+  { key: "dt", label: "E deceleration time", section: "mv", kind: "num", unit: "ms", caveats: ["mitral_inflow"], advanced: true },
   { key: "ivrt", label: "IVRT", section: "mv", kind: "num", unit: "ms", caveats: ["diast_invalid"], advanced: true },
-  { key: "pv_sd", label: "Pulmonary vein S/D ratio", section: "mv", kind: "num", unit: "", advanced: true },
+  { key: "pv_sd", label: "Pulmonary vein S/D ratio", section: "mv", kind: "num", unit: "", caveats: ["pv_flow"], advanced: true },
   { key: "e_sept", label: "Septal e′", section: "mv", kind: "num", unit: "cm/s", caveats: ["eprime"] },
   { key: "e_lat", label: "Lateral e′", section: "mv", kind: "num", unit: "cm/s", caveats: ["eprime"] },
 
@@ -225,9 +225,9 @@ export const FIELDS: FieldDef[] = [
   { key: "rvot_d", label: "RVOT diameter (PSAX, below pulmonary valve)", section: "pv", kind: "num", unit: "cm", caveats: ["qpqs"], advanced: true },
   { key: "rvot_vti", label: "RVOT VTI", section: "pv", kind: "num", unit: "cm", caveats: ["pvr", "qpqs"] },
   { key: "pv_at", label: "RVOT acceleration time", section: "pv", kind: "num", unit: "ms", caveats: ["pvat"] },
-  { key: "pv_notch", label: "RVOT Doppler notching", section: "pv", kind: "select", options: ["", "No", "Yes (mid-systolic)"] },
-  { key: "pa_d", label: "Main PA diameter", section: "pv", kind: "num", unit: "mm", advanced: true },
-  { key: "pr", label: "Pulmonary regurgitation", section: "pv", kind: "select", options: ["", ...SEV], advanced: true },
+  { key: "pv_notch", label: "RVOT Doppler notching", section: "pv", kind: "select", options: ["", "No", "Yes (mid-systolic)"], caveats: ["pvat"] },
+  { key: "pa_d", label: "Main PA diameter", section: "pv", kind: "num", unit: "mm", caveats: ["pa_size"], advanced: true },
+  { key: "pr", label: "Pulmonary regurgitation", section: "pv", kind: "select", options: ["", ...SEV], caveats: ["regurg"], advanced: true },
 
   // IVC
   { key: "ivc_d", label: "IVC maximum diameter", section: "ivc", kind: "num", unit: "cm", caveats: ["ivc_vent"] },

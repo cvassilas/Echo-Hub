@@ -7,6 +7,7 @@ import { card, inputCls, Bullets, SectionTitle, CaveatList, RefList } from "./ui
 import { viewRefs } from "../lib/references";
 import { LECTURE_LINKS, topicVideos } from "../lib/links";
 import { TOPICS, Topic } from "../lib/topics";
+import { CLINICAL } from "../lib/clinical";
 import { PlayCircle, ExternalLink } from "lucide-react";
 
 const CONCEPTS = ["windows", "doppler", "gates", "inflow", "pisa", "vexus_place", "tcd_place", "lung_zones"];
@@ -53,7 +54,7 @@ export const LearnScreen: React.FC = () => {
 
   const ql = q.trim().toLowerCase();
   const views = VIEWS.filter((v) => !ql || [v.name, ...v.structures, ...v.measure, ...v.optimise, ...v.pitfalls, ...(v.fixes || []).flat(), ...(v.signs || []).flat()].join(" ").toLowerCase().includes(ql));
-  const cav = Object.entries(CAVEATS).filter(([, c]) => !ql || [c.title, ...c.points].join(" ").toLowerCase().includes(ql));
+  const cav = Object.entries(CAVEATS).filter(([id, c]) => !ql || [c.title, ...c.points, ...(CLINICAL[id] || [])].join(" ").toLowerCase().includes(ql));
   const groups = Array.from(new Set(VIEWS.map((v) => v.group)));
 
   return (

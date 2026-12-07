@@ -1,3 +1,4 @@
+import { CLINICAL } from "../lib/clinical";
 import React from "react";
 import { Info } from "lucide-react";
 import { useBackHandler } from "../lib/nav";
@@ -62,6 +63,14 @@ export const CaveatList: React.FC<{ ids: string[] }> = ({ ids }) => (
         <ul className="space-y-1.5">
           {CAVEATS[id].points.map((p, i) => <li key={i} className="text-[13px] leading-snug text-[var(--c-text2)] pl-3 relative before:content-['•'] before:absolute before:left-0 before:text-[var(--c-teal)]">{p}</li>)}
         </ul>
+        {CLINICAL[id]?.length ? (
+          <div className="mt-2.5 rounded-2xl bg-[var(--c-surface2)] p-3">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--c-teal)] mb-1.5">Clinical relevance and what to do</p>
+            <ul className="space-y-1.5">
+              {CLINICAL[id].map((p, i) => <li key={i} className="text-[13px] leading-snug text-[var(--c-text2)] pl-3 relative before:content-['→'] before:absolute before:left-0 before:text-[var(--c-teal)]">{p}</li>)}
+            </ul>
+          </div>
+        ) : null}
         <RefList keys={CAVEAT_REFS[id] || []} />
       </div>
     ))}
