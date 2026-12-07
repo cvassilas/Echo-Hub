@@ -152,7 +152,7 @@ export const EXTRA_CAVEATS: Record<string, Caveat> = {
       "Grade only if the IVC is ≥ 2 cm: a small IVC is grade 0 regardless of the Doppler.",
       "Hepatic vein: normal S > D; mild S < D; severe is systolic flow reversal. Portal vein pulsatility fraction (Vmax − Vmin)/Vmax: normal < 30%, mild 30–49%, severe ≥ 50%. Intrarenal vein: normal continuous; mild biphasic (S and D); severe monophasic (D only).",
       "Grade 1: IVC ≥ 2 cm with normal or mild patterns. Grade 2: one severe pattern. Grade 3: two or more severe patterns (Beaubien-Souligny 2020, after cardiac surgery: grade 3 was most strongly linked to AKI).",
-      "Always run an ECG trace to time S and D. Without it, hepatic and renal patterns are easy to misread.",
+      "Always run an ECG trace to time S and D. Without it, hepatic and renal patterns are easy to misread. No ECG? Find the reversed a wave (a → S → v → D), or time against the arterial line, a pulse or the hepatic/renal artery on the same sweep (see Learn: Timing venous Doppler without an ECG).",
       "Confounders: AF blunts S (S < D) without congestion; severe TR reverses S; cirrhosis and portal hypertension change portal flow; young slim patients can have a pulsatile portal vein; CKD alters renal Doppler.",
       "VExUS describes venous congestion, not volume status or fluid responsiveness. Use it as a trend alongside the clinical picture.",
     ],
